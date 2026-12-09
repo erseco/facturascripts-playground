@@ -314,15 +314,27 @@ const NAMED_ATTRIBUTE_ENTITIES = new Map([
 ]);
 
 // One pass, so the "&" an entity decodes to never starts another entity:
-// "&amp;lt;" is the text "&lt;", not "<".
+// "&amp;lt;" is the text "&lt;", not "<". Out-of-range numeric entities stay
+// as inert text: String.fromCodePoint() throws above U+10FFFF, and one hostile
+// attribute must not reject the whole response rewrite.
 function decodeHtmlAttributeEntities(value) {
   return value.replace(
     /&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|(amp|quot|apos|lt|gt|sol|colon));/gu,
-    (_, hex, dec, name) => {
+    (match, hex, dec, name) => {
       if (name) {
         return NAMED_ATTRIBUTE_ENTITIES.get(name);
       }
-      return String.fromCodePoint(hex ? Number.parseInt(hex, 16) : Number.parseInt(dec, 10));
+      const codePoint = hex
+        ? Number.parseInt(hex, 16)
+        : Number.parseInt(dec, 10);
+      if (
+        !Number.isFinite(codePoint) ||
+        codePoint < 0 ||
+        codePoint > 0x10ffff
+      ) {
+        return match;
+      }
+      return String.fromCodePoint(codePoint);
     },
   );
 }
