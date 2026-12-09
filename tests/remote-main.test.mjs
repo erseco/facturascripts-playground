@@ -386,9 +386,31 @@ describe("remote host failures", () => {
     assert.match(lastError().detail, /already open in another tab/u);
   });
 
-  it("reports worker load errors and malformed messages", async () => {
-    await boot({ onWorkerPost: () => {} });
+  it("fails the boot once when the worker script fails to load", async () => {
+    setup({ onWorkerPost: () => {} });
+    const timers = [];
+    env.window.setTimeout = (callback) => timers.push(callback);
+    env.window.clearTimeout = (id) => {
+      timers[id - 1] = null;
+    };
+    importCounter += 1;
+    await import(`${MAIN_URL}?n=${importCounter}`);
     await waitFor(() => env.workers.length, "worker created");
+    env.workers[0].emit("error", { message: "SyntaxError in bundle" });
+    for (const callback of timers) callback?.();
+    await waitFor(lastError, "error");
+    await new Promise((resolve) => setImmediate(resolve));
+
+    // One failure, one report: the readiness timeout must not fire on top of
+    // the load error (it used to open a second Sentry issue).
+    const errors = shellMessages().filter((m) => m.kind === "error");
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].detail, /^SyntaxError in bundle\n/u);
+  });
+
+  it("reports worker errors after readiness and malformed messages", async () => {
+    await boot();
+    await waitFor(hostReady, "host ready");
     const [worker] = env.workers;
     worker.emit("error", { message: "SyntaxError in bundle" });
     assert.deepEqual(lastError(), {
@@ -425,6 +447,10 @@ describe("remote host failures", () => {
       lastError().detail,
       /^Timed out while waiting for php-worker readiness for php83\./u,
     );
+    // The timeout says whether the worker script ever arrived, so the Sentry
+    // event can tell a slow download from a worker that loaded and hung.
+    assert.equal(lastError().diagnostics.workerScript, "not downloaded");
+    assert.equal(lastError().diagnostics.visibility, "visible");
   });
 });
 
