@@ -15,9 +15,12 @@ describe("isOpcacheEnabled", () => {
   it("lets the URL parameter override the config in both directions", () => {
     assert.equal(isOpcacheEnabled("1", { opcache: false }), true);
     assert.equal(isOpcacheEnabled("true", {}), true);
+    assert.equal(isOpcacheEnabled("TRUE", { opcache: false }), true);
+    assert.equal(isOpcacheEnabled("yes", { opcache: false }), true);
     for (const off of ["0", "false", "off", "no", "OFF"]) {
       assert.equal(isOpcacheEnabled(off, { opcache: true }), false, off);
     }
+    assert.equal(isOpcacheEnabled("NO", { opcache: true }), false);
   });
 });
 

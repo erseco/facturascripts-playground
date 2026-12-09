@@ -52,4 +52,34 @@ describe("supported core versions", () => {
     assert.deepEqual(result.versions[0].channels, ["dev"]);
     assert.equal(result.versions.length, 1);
   });
+
+  // The whole version string must be a year, optionally with a minor: a
+  // suffix (`2026.5-beta`), a prefix (`v2026`) or extra digits (`12026`) would
+  // produce a manifest name that does not exist.
+  it("anchors the version pattern on both ends", () => {
+    const result = normalizeCoreVersions({
+      versions: [
+        { version: "2026.5-beta" },
+        { version: "v2026" },
+        { version: "12026" },
+        { version: "2026.5.1" },
+        { version: "2026" },
+      ],
+    });
+    assert.deepEqual(
+      result.versions.map((entry) => entry.version),
+      ["2026"],
+    );
+  });
+
+  it("defaults to the first valid version when the requested default is absent", () => {
+    assert.equal(
+      normalizeCoreVersions({
+        default: "",
+        versions: [{ version: "2025" }],
+      }).defaultVersion,
+      "2025",
+    );
+    assert.equal(normalizeCoreVersions({ default: 2025 }).defaultVersion, "");
+  });
 });

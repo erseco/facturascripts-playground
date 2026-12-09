@@ -35,6 +35,26 @@ describe("scope ownership", () => {
 
   it("fails closed when locks are unavailable or denied", async () => {
     await assert.rejects(acquireScopeOwnership("tab", null), /Web Locks/);
+    // No explicit locks argument and no navigator at all: the default must not
+    // throw synchronously while reading navigator.locks.
+    const originalNavigator = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "navigator",
+    );
+    Object.defineProperty(globalThis, "navigator", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      await assert.rejects(acquireScopeOwnership("tab"), /Web Locks/);
+    } finally {
+      if (originalNavigator) {
+        Object.defineProperty(globalThis, "navigator", originalNavigator);
+      } else {
+        delete globalThis.navigator;
+      }
+    }
     await assert.rejects(
       acquireScopeOwnership("tab", {
         request: async () => {

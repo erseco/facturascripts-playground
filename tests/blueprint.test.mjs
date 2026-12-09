@@ -5,7 +5,9 @@ import {
   buildEffectivePlaygroundConfig,
   normalizeBlueprint,
   normalizeInstall,
+  parseImportedBlueprintPayload,
 } from "../src/shared/blueprint.js";
+import { SNAPSHOT_VERSION } from "../src/shared/protocol.js";
 
 const baseConfig = {
   siteTitle: "Test Playground",
@@ -251,6 +253,78 @@ describe("normalizeBlueprint settings", () => {
     assert.deepEqual(
       normalizeBlueprint({ settings: [1, 2] }, baseConfig).settings,
       {},
+    );
+  });
+
+  it("drops groups whose values are all skipped instead of emitting them", () => {
+    const result = normalizeBlueprint(
+      {
+        settings: {
+          empty: {},
+          onlyNull: { a: null, b: undefined },
+          kept: { c: "1" },
+        },
+      },
+      baseConfig,
+    );
+    assert.deepEqual(result.settings, { kept: { c: "1" } });
+  });
+});
+
+describe("normalizeBlueprint edge cases", () => {
+  it("does not overwrite the primary key when _unique names another field", () => {
+    const result = normalizeBlueprint(
+      {
+        seed: {
+          suppliers: [{ cifnif: "B12345678", _unique: "cifnif" }],
+        },
+      },
+      baseConfig,
+    );
+    assert.equal(result.seed.suppliers[0].cifnif, "B12345678");
+    assert.equal(result.seed.suppliers[0].codproveedor, undefined);
+  });
+
+  it("falls back to the bundled schema when $schema is not a string", () => {
+    const result = normalizeBlueprint({ $schema: 5 }, baseConfig);
+    assert.equal(result.$schema, buildDefaultBlueprint(baseConfig).$schema);
+  });
+
+  it("treats non-object input as an empty blueprint", () => {
+    for (const input of ["nope", 42, [1, 2]]) {
+      const result = normalizeBlueprint(input, baseConfig);
+      assert.equal(result.install.codpais, "ESP");
+      assert.equal(result.landingPage, "/");
+    }
+  });
+
+  it("keeps an explicitly empty install string instead of the default", () => {
+    assert.equal(normalizeInstall({ empresa: "" }).empresa, "");
+  });
+});
+
+describe("parseImportedBlueprintPayload", () => {
+  it("treats a missing payload as a blueprint, not a snapshot", () => {
+    assert.equal(
+      parseImportedBlueprintPayload(undefined, baseConfig).type,
+      "blueprint",
+    );
+  });
+
+  it("normalizes a snapshot path with the landing fallback", () => {
+    assert.deepEqual(
+      parseImportedBlueprintPayload(
+        { version: SNAPSHOT_VERSION, runtimeId: "php83", path: "admin" },
+        baseConfig,
+      ),
+      { type: "snapshot", runtimeId: "php83", path: "/admin" },
+    );
+    assert.deepEqual(
+      parseImportedBlueprintPayload(
+        { version: SNAPSHOT_VERSION, runtimeId: "php83" },
+        baseConfig,
+      ),
+      { type: "snapshot", runtimeId: "php83", path: baseConfig.landingPath },
     );
   });
 });

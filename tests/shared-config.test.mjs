@@ -24,4 +24,19 @@ describe("loadPlaygroundConfig", () => {
     assert.deepStrictEqual(await loadPlaygroundConfig(), { runtimes: [] });
     assert.strictEqual(calls, 2);
   });
+
+  it("fetches playground.config.json from the project root without caching", async () => {
+    const calls = [];
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url: String(url), options });
+      return Response.json({ runtimes: [] });
+    };
+    // A fresh module instance: the shared module memoizes its first load.
+    const { loadPlaygroundConfig: freshLoad } = await import(
+      `../src/shared/config.js?fresh=${Date.now()}`
+    );
+    await freshLoad();
+    assert.match(calls[0].url, /\/playground\.config\.json$/u);
+    assert.deepStrictEqual(calls[0].options, { cache: "no-store" });
+  });
 });

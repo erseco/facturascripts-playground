@@ -88,6 +88,15 @@ describe("buildEvent environment and request context", () => {
     assert.equal(event.exception.values[0].type, "Error");
     assert.equal(event.exception.values[0].stacktrace, undefined);
   });
+
+  it("treats localhost and 127.0.0.1 as development hosts", () => {
+    for (const hostname of ["localhost", "127.0.0.1", "fs.local"]) {
+      restores.push(
+        overrideGlobal("location", { hostname, href: `http://${hostname}/` }),
+      );
+      assert.equal(buildEvent({ message: "m" }).environment, "development");
+    }
+  });
 });
 
 describe("client resilience", () => {
