@@ -1077,7 +1077,11 @@ describe("shell blueprint import/export and reset", () => {
     importFile(shell, [
       fakeFile("bp.json", JSON.stringify({ landingPage: "/Imported" })),
     ]);
-    await settle();
+    // The blueprint is gzipped on the zlib thread pool, which on Linux can
+    // outlast a fixed number of event-loop turns: wait for the navigation.
+    for (let i = 0; i < 100 && !shell.location.assigned.length; i += 1) {
+      await settle();
+    }
     assert.equal(shell.location.assigned.length, 1);
     const target = new URL(shell.location.assigned[0]);
     assert.ok(target.searchParams.get("blueprint"));
