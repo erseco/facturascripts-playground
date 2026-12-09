@@ -225,6 +225,41 @@ describe("sw.js request routing", () => {
     assert.equal(harness.bridgePosts.length, 0);
   });
 
+  // Shell files must never be proxied through PHP, even when a scoped page is
+  // the referrer: the SW serves them, and routing them through the worker would
+  // rewrite the app itself.
+  it("never scopes shell files even from a scoped referrer", async () => {
+    await loadServiceWorker();
+    const prefixes = [
+      "/assets/app.js",
+      "/src/shared/config.js",
+      "/php-worker.js",
+      "/sw.js",
+      "/remote.html",
+      "/index.html",
+      "/playground.config.json",
+      "/favicon.ico",
+    ];
+    for (const path of prefixes) {
+      const response = await dispatchFetch(
+        makeRequest(`${ORIGIN}${path}`, {
+          referrer: `${ORIGIN}/playground/s1/php83/Dashboard`,
+        }),
+      );
+      assert.equal(await response.text(), "network", path);
+    }
+    assert.equal(harness.bridgePosts.length, 0);
+
+    // A path that only shares the prefix text is not a shell file.
+    replyWith({ status: 200, statusText: "OK", headers: {}, body: "ok" });
+    await dispatchFetch(
+      makeRequest(`${ORIGIN}/assets`, {
+        referrer: `${ORIGIN}/playground/s1/php83/Dashboard`,
+      }),
+    );
+    assert.equal(lastBridgeRequest().url, `${ORIGIN}/assets`);
+  });
+
   it("passes an unknown path with no scoped context to the network", async () => {
     await loadServiceWorker();
     const response = await dispatchFetch(makeRequest(`${ORIGIN}/other`));
@@ -242,9 +277,11 @@ describe("sw.js request routing", () => {
         '<a href="/EditCliente?code=1&amp;x=2">c</a>' +
         '<a href="#top">t</a><a href="javascript:void(0)">j</a>' +
         '<a href="mailto:a@b.c">m</a><a href="//cdn.test/x.js">p</a>' +
+        '<a href="tel:+341234">t</a><a href="data:text/plain,x">d</a>' +
         '<img src="https://other.test/i.png"><img src="">' +
         '<form action="/playground/s1/php83/Login"></form>' +
         '<tr data-href="&#x2F;ListProducto&#47;"></tr>' +
+        '<tr data-url="/List" data-action="/Act" data-foo-url="/Foo"></tr>' +
         '<a href="#&#34; onclick=&#39;x&#39;">x</a>' +
         '<a href="http://[bad">u</a>',
     });
@@ -254,6 +291,7 @@ describe("sw.js request routing", () => {
     const html = await response.text();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-length"), null);
+    assert.equal(response.headers.get("location"), null);
     assert.match(
       html,
       /<head lang="es"><script>try\{Object\.defineProperty\(window,"parent"/u,
@@ -265,10 +303,15 @@ describe("sw.js request routing", () => {
     assert.ok(html.includes('href="javascript:void(0)"'));
     assert.ok(html.includes('href="mailto:a@b.c"'));
     assert.ok(html.includes('href="//cdn.test/x.js"'));
+    assert.ok(html.includes('href="tel:+341234"'));
+    assert.ok(html.includes('href="data:text/plain,x"'));
     assert.ok(html.includes('src="https://other.test/i.png"'));
     assert.ok(html.includes('src=""'));
     assert.ok(html.includes('action="/playground/s1/php83/Login"'));
     assert.ok(html.includes('data-href="/playground/s1/php83/ListProducto/"'));
+    assert.ok(html.includes('data-url="/playground/s1/php83/List"'));
+    assert.ok(html.includes('data-action="/playground/s1/php83/Act"'));
+    assert.ok(html.includes('data-foo-url="/playground/s1/php83/Foo"'));
     // A decoded quote is re-escaped so it cannot close the attribute.
     assert.ok(html.includes('href="#&quot; onclick=&#39;x&#39;"'));
     assert.ok(!html.includes('" onclick'));
@@ -307,6 +350,36 @@ describe("sw.js request routing", () => {
     // An escaped "&" stays one literal "&": its text is not decoded again.
     assert.ok(html.includes('data-href="#&amp;lt;x&amp;gt;"'));
     assert.ok(html.includes('href="#&amp;quot;"'));
+  });
+
+  it("keeps out-of-range numeric entities inert instead of aborting the rewrite", async () => {
+    await loadServiceWorker();
+    replyWith({
+      status: 200,
+      statusText: "OK",
+      headers: { "content-type": "text/html" },
+      body:
+        '<a href="/ListCliente?q=&#x110000;">hex</a>' +
+        '<a href="/ListCliente?q=&#1114112;">dec</a>' +
+        '<a href="/ListCliente?q=&#999999999999999999999;">huge</a>' +
+        '<a href="/ListCliente?q=&#x10FFFF;">max</a>' +
+        '<a href="/ListCliente?q=&#0;">nul</a>',
+    });
+    // String.fromCodePoint() throws above U+10FFFF; one hostile attribute must
+    // not reject the whole fetch handler and blank the page.
+    const response = await dispatchFetch(
+      makeRequest(`${ORIGIN}/playground/s1/php83/Dashboard`),
+    );
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    // Out-of-range entities stay as inert text, re-encoded exactly once.
+    assert.ok(html.includes('q=&amp;#x110000;"'));
+    assert.ok(html.includes('q=&amp;#1114112;"'));
+    assert.ok(html.includes('q=&amp;#999999999999999999999;"'));
+    // The valid range boundaries still decode (0 is dropped by the URL parser,
+    // U+10FFFF survives percent-encoded in the query).
+    assert.ok(html.includes('q=%F4%8F%BF%BF"'));
+    assert.ok(html.includes('q="'));
   });
 
   it("leaves same-origin blob: URLs as written", async () => {
@@ -372,6 +445,22 @@ describe("sw.js request routing", () => {
     );
     assert.equal(response.headers.get("location"), "https://other.test/x");
     assert.equal(await response.text(), '<a href="/x">');
+  });
+
+  it("rewrites application/xhtml+xml responses", async () => {
+    await loadServiceWorker();
+    replyWith({
+      status: 200,
+      statusText: "OK",
+      headers: { "content-type": "application/xhtml+xml; charset=utf-8" },
+      body: '<a href="/Doc">d</a>',
+    });
+    const response = await dispatchFetch(
+      makeRequest(`${ORIGIN}/playground/s1/php83/Dashboard`),
+    );
+    assert.ok(
+      (await response.text()).includes('href="/playground/s1/php83/Doc"'),
+    );
   });
 
   it("turns a PHP worker error message into an HTML error page", async () => {
@@ -533,6 +622,27 @@ describe("sw.js static asset cache", () => {
       0,
     );
   });
+
+  it("only caches static GETs, not other methods", async () => {
+    await loadServiceWorker();
+    harness.clients = [{ id: "shell", url: `${ORIGIN}/index.html` }];
+    replyWith({
+      status: 200,
+      statusText: "OK",
+      headers: { "content-type": "text/css" },
+      body: "x",
+    });
+    const response = await dispatchFetch(
+      makeRequest(`${ORIGIN}/playground/s1/php83/a.css`, {
+        method: "POST",
+        body: "payload",
+      }),
+    );
+    assert.equal(await response.text(), "x");
+    await Promise.resolve();
+    const store = harness.stores.get(`fs-static-assets-${BUILD_VERSION}`);
+    assert.equal(store?.size || 0, 0);
+  });
 });
 
 describe("sw.js dist cache", () => {
@@ -572,6 +682,17 @@ describe("sw.js dist cache", () => {
     );
     assert.equal(harness.stores.size, 0);
     assert.equal(harness.fetchCalls.length, 1);
+  });
+
+  it("does not treat a path with extra segments as a runtime asset", async () => {
+    await loadServiceWorker();
+    harness.fetchImpl = async () => new Response("net", { status: 200 });
+    const response = await dispatchFetch(
+      makeRequest(`${ORIGIN}/dist/php.wasm/extra`),
+    );
+    assert.equal(await response.text(), "net");
+    // The dist cache is only for /dist/<file>.wasm|.so, not subpaths.
+    assert.equal(harness.stores.has(`fs-dist-${BUILD_VERSION}`), false);
   });
 });
 
@@ -705,6 +826,25 @@ describe("sw.js addon proxy", () => {
 });
 
 describe("sw.js under an app subpath", () => {
+  it("accepts a registration scope without a trailing slash", async () => {
+    await loadServiceWorker(`${ORIGIN}/fs-playground`);
+    replyWith({
+      status: 200,
+      statusText: "OK",
+      headers: { "content-type": "text/html" },
+      body: '<a href="/Doc">d</a>',
+    });
+    const response = await dispatchFetch(
+      makeRequest(`${ORIGIN}/fs-playground/playground/s1/php83/Edit`),
+    );
+    assert.ok(
+      (await response.text()).includes(
+        'href="/fs-playground/playground/s1/php83/Doc"',
+      ),
+    );
+    assert.equal(lastBridgeRequest().url, `${ORIGIN}/Edit`);
+  });
+
   it("scopes, redirects and rewrites inside the base path", async () => {
     await loadServiceWorker(`${ORIGIN}/fs-playground/`);
     harness.fetchImpl = async (input) =>
