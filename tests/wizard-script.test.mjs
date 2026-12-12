@@ -149,4 +149,90 @@ describe("buildWizardScript", () => {
     assert.ok(script.includes("user->codserie = $codserie"));
     assert.ok(script.includes("'codejercicio'"));
   });
+
+  // Values from a blueprint end up inside single-quoted PHP literals. A quote
+  // or backslash that is not escaped closes the literal and injects code.
+  it("escapes quotes and backslashes in every interpolated PHP string", () => {
+    const script = buildWizardScript({
+      admin: {
+        username: "ad'min",
+        email: "a'b@example.test",
+        password: "p'a\\ss",
+      },
+      locale: "es'ES",
+      install: {
+        ...baseConfig.install,
+        empresa: "O'Reilly \\ Co",
+        cifnif: "12'34",
+        tipoidfiscal: "N'IF",
+        direccion: "C\\alle 'x'",
+        codpostal: "38'001",
+        ciudad: "S'C",
+        provincia: "T'F",
+        regimeniva: "G'eneral",
+        codimpuesto: "I'GIC",
+        costpricepolicy: "P'P",
+      },
+    });
+    const line = (name) =>
+      script
+        .split("\n")
+        .map((entry) => entry.trim())
+        .find((entry) => entry.startsWith(name));
+    assert.equal(
+      line("$companyName = "),
+      "$companyName = 'O\\'Reilly \\\\ Co';",
+    );
+    assert.equal(line("$cifnif = "), "$cifnif = '12\\'34';");
+    assert.equal(line("$user->nick = "), "$user->nick = 'ad\\'min';");
+    assert.equal(
+      line("$user->email = "),
+      "$user->email = 'a\\'b@example.test';",
+    );
+    assert.ok(script.includes("$user->langcode = 'es\\'ES';"));
+    assert.ok(script.includes("$user->setPassword('p\\'a\\\\ss');"));
+  });
+
+  // Missing fields must fall back to the documented defaults, not to
+  // "undefined" or an empty company name.
+  it("applies documented fallbacks for a minimal config", () => {
+    const script = buildWizardScript({});
+    assert.ok(script.includes("$codpais = 'ESP';"));
+    assert.ok(script.includes("$companyName = 'Mi Empresa';"));
+    assert.ok(script.includes("$regimeniva = 'General';"));
+    assert.ok(script.includes("$cifnif = '';"));
+    assert.ok(script.includes("$tipoidfiscal = '';"));
+    assert.ok(script.includes("$direccion = '';"));
+    assert.ok(script.includes("$codpostal = '';"));
+    assert.ok(script.includes("$ciudad = '';"));
+    assert.ok(script.includes("$provincia = '';"));
+    assert.ok(script.includes("$codimpuesto = '';"));
+    assert.ok(script.includes("$costpricepolicy = '';"));
+    assert.ok(script.includes("$user->nick = 'admin';"));
+    assert.ok(script.includes("$user->email = 'admin@example.com';"));
+    assert.ok(script.includes("$user->langcode = 'es_ES';"));
+    // The default 5-character password is below the 8-character gate.
+    assert.ok(
+      script.includes(
+        "if (strlen('admin') >= 8) { $user->setPassword('admin'); }",
+      ),
+    );
+  });
+
+  // Only literal true/false disable or enable the flags: a truthy string must
+  // not silently turn an opt-in installation on.
+  it("coerces install flags by identity, not truthiness", () => {
+    const script = buildWizardScript({
+      ...baseConfig,
+      install: {
+        ...baseConfig.install,
+        defaultplan: "yes",
+        ventasinstock: 1,
+        updatesupplierprices: 0,
+      },
+    });
+    assert.ok(script.includes("$defaultplan = true;"));
+    assert.ok(script.includes("$ventasinstock = false;"));
+    assert.ok(script.includes("$updatesupplierprices = true;"));
+  });
 });

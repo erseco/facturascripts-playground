@@ -45,6 +45,7 @@ const CONFIG = {
 const shell = [];
 const responses = new Map();
 const workerMessages = [];
+const workerHandlers = new Map();
 const runtimes = [];
 const bootstraps = [];
 let bridge = null;
@@ -156,6 +157,14 @@ before(async () => {
   const worker = new EventTarget();
   worker.location = new URL("https://example.test/php-worker.js?scope=boot");
   worker.postMessage = (message) => workerMessages.push(message);
+  // Capture the listener so a hostile message can be delivered directly: an
+  // EventTarget swallows listener exceptions into an uncaught error, which
+  // crashes the whole test file instead of failing one assertion.
+  const listen = worker.addEventListener.bind(worker);
+  worker.addEventListener = (type, handler, options) => {
+    workerHandlers.set(type, handler);
+    listen(type, handler, options);
+  };
   globalThis.self = worker;
   await import("../php-worker.js");
 });
@@ -182,6 +191,12 @@ async function until(read, label) {
 
 function dispatch(target, data) {
   target.dispatchEvent(new MessageEvent("message", { data }));
+}
+
+// Deliver a host message straight to the captured listener so a throw fails
+// the current test instead of killing the tap process.
+function dispatchSelf(data) {
+  workerHandlers.get("message")({ data });
 }
 
 function post(request, extra = {}) {
@@ -231,12 +246,12 @@ function crashOnce(error) {
 
 describe("php-worker request pipeline", () => {
   it("only accepts configure-blueprint from the host", () => {
-    dispatch(globalThis.self, { kind: "unrelated" });
-    dispatch(globalThis.self, null);
+    dispatchSelf({ kind: "unrelated" });
+    dispatchSelf(null);
     assert.equal(workerMessages.length, 0);
     assert.equal(bridge, null);
 
-    dispatch(globalThis.self, {
+    dispatchSelf({
       kind: "configure-blueprint",
       runtimeParams: {
         scopeId: "s1",
@@ -311,8 +326,15 @@ describe("php-worker request pipeline", () => {
       [...values].sort((a, b) => a - b),
       "progress never goes backward",
     );
+    // The reported bar is monotonic, and an untimed step keeps the last value.
+    assert.deepEqual(values, [0.08, 0.375, 0.375, 0.375, 0.375]);
+    assert.equal(
+      progress.find((m) => m.detail === "Untimed step").progress,
+      0.375,
+    );
     const ready = shell.find((m) => m.kind === "ready");
     assert.equal(ready.path, "/ready");
+    assert.equal(ready.bootstrapped, true);
     assert.equal(ready.detail, "FacturaScripts bootstrapped for PHP 8.4.");
     assert.equal(ready.channel, "facturascripts-playground-shell:s1:i1");
   });
@@ -396,6 +418,12 @@ describe("php-worker request pipeline", () => {
       url: "https://example.test/style.css",
     });
     assert.equal(posted.text, "from php");
+    // Only GET may take the static fast path; HEAD must keep HEAD semantics.
+    const headed = await send({
+      method: "HEAD",
+      url: "https://example.test/style.css",
+    });
+    assert.equal(headed.text, "from php");
     assert.deepEqual(asked, [
       "/style.css",
       "/broken.css",
@@ -454,7 +482,7 @@ describe("php-worker request pipeline", () => {
   it("captures phpinfo output and failures for the shell", async () => {
     const capture = async () => {
       const mark = shell.length;
-      dispatch(globalThis.self, { kind: "capture-phpinfo" });
+      dispatchSelf({ kind: "capture-phpinfo" });
       return until(
         () => shellSince(mark).find((m) => m.kind === "phpinfo"),
         "phpinfo",
@@ -483,7 +511,7 @@ describe("php-worker request pipeline", () => {
   it("flushes the persistence journal on request", async () => {
     const flush = async () => {
       const mark = shell.length;
-      dispatch(globalThis.self, { kind: "flush-persistence" });
+      dispatchSelf({ kind: "flush-persistence" });
       return until(
         () => shellSince(mark).find((m) => m.kind === "persistence-flushed"),
         "flush",
@@ -665,6 +693,20 @@ describe("php-worker request pipeline", () => {
     assert.equal(trace.length, 1);
   });
 
+  // The minimum is inclusive: a crash on the tenth request may rotate.
+  it("restarts a runtime that crashes at exactly the minimum request count", async () => {
+    // Force one rotation first so the request counter starts at zero again.
+    await pump();
+    crashOnce(fatal());
+    await send({ url: "https://example.test/reset-counter" });
+
+    await pump(9);
+    crashOnce(fatal());
+    const response = await send({ url: "https://example.test/boundary" });
+    assert.equal(response.status, 200);
+    assert.equal(response.text, "recovered");
+  });
+
   it("stops rotating once the restart limit is reached", async () => {
     let limit = null;
     for (let i = 0; i < 25 && !limit; i += 1) {
@@ -688,7 +730,7 @@ describe("php-worker request pipeline", () => {
 
   it("rebinds the bridge when configured again", async () => {
     const previous = bridge;
-    dispatch(globalThis.self, { kind: "configure-blueprint" });
+    dispatchSelf({ kind: "configure-blueprint" });
     assert.equal(previous.closed, true);
     assert.notEqual(bridge, previous);
     assert.deepEqual(workerMessages.at(-1), {
@@ -697,7 +739,7 @@ describe("php-worker request pipeline", () => {
       runtimeId: "php84",
     });
 
-    dispatch(globalThis.self, {
+    dispatchSelf({
       kind: "configure-blueprint",
       runtimeParams: { scopeId: "s2", runtimeId: "php83", instanceId: null },
     });

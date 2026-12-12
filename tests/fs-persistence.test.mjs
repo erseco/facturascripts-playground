@@ -228,6 +228,33 @@ test("flushPendingOps rejects an oversized checkpoint before hydrating", async (
   assert.deepEqual(pendingOps, [fileOp]);
 });
 
+// The limit is inclusive: a checkpoint that fits exactly must be persisted.
+test("flushPendingOps accepts a checkpoint exactly at the byte limit", async () => {
+  const fileOp = {
+    operation: "WRITE",
+    path: "/persist/mutable/config/exact.json",
+    nodeType: "file",
+  };
+  let persisted = null;
+  const result = await flushPendingOps({
+    rawPhp: {
+      readFileAsBuffer: () => new Uint8Array(8),
+    },
+    pendingOps: [fileOp],
+    loadPersistedOps: async () => [],
+    replacePersistedOps: async (ops) => {
+      persisted = ops;
+    },
+    maxBytes: 8,
+    getFileSize: () => 8,
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.estimatedBytes, 8);
+  assert.equal(result.flushedOps, 1);
+  assert.equal(persisted.length, 1);
+});
+
 test("flushPendingOps restores selected ops if persistence fails", async () => {
   const fileOp = {
     operation: "WRITE",

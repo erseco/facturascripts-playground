@@ -12,6 +12,21 @@ This reference stays outside remotely installed skill directories.
 - bootstrap-prepend.test.mjs protects Forja cache preparation. Persistence tests
   cover PHP-version plus bundle-hash OPcache isolation. Preserve those contracts.
 
+## Mutation testing
+
+- `make test-mutation` / `npm run test:mutation` run StrykerJS with the TAP
+  runner over tests/*.test.mjs. Scope, reporters and incremental state live in
+  stryker.config.json; the HTML report is reports/mutation/index.html. It is a
+  local, incremental workflow and is not in CI. See [mutation testing](../../docs/mutation-testing.md).
+- Both commands generate `src/generated/build-version.js` first: tests import
+  it, and Stryker copies the working tree into its sandbox.
+- Triage survivors per file; add behavioural assertions to the existing test
+  files. Do not chase log/progress strings or add blanket Stryker exclusions.
+  `sw.js`'s entity decoder and the persistence/recovery prefix and byte-limit
+  boundaries are the security-sensitive areas to check first.
+- Delete reports/mutation/stryker-incremental.json (or pass `--force`) to force
+  a full re-run after changing the configuration.
+
 ## E2E
 
 - tests/e2e/shell.spec.mjs has a local waitForRuntimeReady helper using the enabled

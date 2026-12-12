@@ -41,6 +41,8 @@ describe("parseDsn", () => {
     assert.strictEqual(parseDsn("not a url"), null);
     assert.strictEqual(parseDsn("https://host/123"), null);
     assert.strictEqual(parseDsn("https://key@host/not-numeric"), null);
+    assert.strictEqual(parseDsn("https://key@host/42abc"), null);
+    assert.strictEqual(parseDsn(42), null);
   });
 });
 
@@ -58,6 +60,29 @@ describe("parseStackFrames", () => {
     assert.strictEqual(frames[1].lineno, 10);
     assert.strictEqual(frames[1].colno, 5);
     assert.strictEqual(frames[1].filename, "https://example.com/app.js");
+    assert.strictEqual(frames[1].in_app, true);
+  });
+
+  it("uses ? for a frame without a function name", () => {
+    const frames = parseStackFrames("at https://example.com/app.js:5:6");
+    assert.strictEqual(frames.length, 1);
+    assert.strictEqual(frames[0].function, "?");
+    assert.strictEqual(frames[0].lineno, 5);
+  });
+
+  it("skips native <anonymous> frames", () => {
+    assert.deepStrictEqual(
+      parseStackFrames("at <anonymous>:1:1\nat fn (app.js:2:3)"),
+      [
+        {
+          function: "fn",
+          filename: "app.js",
+          lineno: 2,
+          colno: 3,
+          in_app: true,
+        },
+      ],
+    );
   });
 
   it("parses Firefox/Safari-style stacks", () => {
@@ -91,7 +116,13 @@ describe("buildEvent", () => {
     const exception = event.exception.values[0];
     assert.strictEqual(exception.type, "TypeError");
     assert.strictEqual(exception.value, "boom");
+    assert.deepStrictEqual(exception.mechanism, {
+      type: "generic",
+      handled: true,
+    });
     assert.ok(exception.stacktrace.frames.length > 0);
+    // Sentry expects the event timestamp in seconds, not milliseconds.
+    assert.ok(Math.abs(event.timestamp - Date.now() / 1000) < 5);
   });
 
   it("builds a message event with the given level", () => {
@@ -112,6 +143,15 @@ describe("buildEnvelope", () => {
     assert.strictEqual(header.dsn, TEST_DSN);
     assert.deepStrictEqual(JSON.parse(lines[1]), { type: "event" });
     assert.strictEqual(JSON.parse(lines[2]).message.formatted, "hi");
+  });
+
+  it("omits the DSN header when none is given", () => {
+    const header = JSON.parse(
+      buildEnvelope(buildEvent({ message: "hi" }))
+        .trimEnd()
+        .split("\n")[0],
+    );
+    assert.strictEqual("dsn" in header, false);
   });
 });
 
@@ -140,7 +180,22 @@ describe("createMonitoringClient", () => {
     assert.strictEqual(calls.length, 1);
     assert.ok(calls[0].url.includes("/api/222/envelope/"));
     assert.strictEqual(calls[0].options.method, "POST");
+    // keepalive lets crash reports survive page unloads.
+    assert.strictEqual(calls[0].options.keepalive, true);
     assert.ok(calls[0].options.body.includes('"boom"'));
+  });
+
+  it("is disabled without a usable fetch implementation", () => {
+    const client = createMonitoringClient({ dsn: TEST_DSN, fetchImpl: "nope" });
+    assert.strictEqual(client.enabled, false);
+  });
+
+  it("tolerates a deliverer that returns no promise", () => {
+    const client = createMonitoringClient({
+      dsn: TEST_DSN,
+      fetchImpl: () => ({ ok: true }),
+    });
+    assert.doesNotThrow(() => client.captureException(new Error("boom")));
   });
 
   it("deduplicates identical events", () => {

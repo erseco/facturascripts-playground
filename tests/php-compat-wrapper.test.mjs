@@ -70,6 +70,48 @@ describe("wrapPhpInstance request()", () => {
     );
   });
 
+  it("maps every supported static extension to its MIME type", async () => {
+    const expected = {
+      css: "text/css; charset=utf-8",
+      gif: "image/gif",
+      html: "text/html; charset=utf-8",
+      ico: "image/x-icon",
+      jpeg: "image/jpeg",
+      jpg: "image/jpeg",
+      js: "application/javascript; charset=utf-8",
+      json: "application/json; charset=utf-8",
+      map: "application/json; charset=utf-8",
+      png: "image/png",
+      svg: "image/svg+xml",
+      txt: "text/plain; charset=utf-8",
+      webp: "image/webp",
+      woff: "font/woff",
+      woff2: "font/woff2",
+      xml: "application/xml; charset=utf-8",
+    };
+    for (const [extension, type] of Object.entries(expected)) {
+      const php = fakePhp({ files: { [`${ROOT}/asset.${extension}`]: "x" } });
+      const response = await wrapPhpInstance(php).request({
+        url: `/asset.${extension}`,
+      });
+      assert.equal(response.headers.get("content-type"), type, extension);
+      assert.equal(php.runs.length, 0, extension);
+    }
+    // The extension lookup is case-insensitive.
+    const upper = fakePhp({ files: { [`${ROOT}/asset.CSS`]: "x" } });
+    const response = await wrapPhpInstance(upper).request({
+      url: "/asset.CSS",
+    });
+    assert.equal(
+      response.headers.get("content-type"),
+      "text/css; charset=utf-8",
+    );
+    // A file with no extension is served as opaque bytes.
+    const noExt = fakePhp({ files: { [`${ROOT}/asset`]: "x" } });
+    const bare = await wrapPhpInstance(noExt).request({ url: "/asset" });
+    assert.equal(bare.headers.get("content-type"), "application/octet-stream");
+  });
+
   it("routes clean URLs through the front controller with CGI variables", async () => {
     const chdirs = [];
     const php = fakePhp({ chdir: (dir) => chdirs.push(dir) });

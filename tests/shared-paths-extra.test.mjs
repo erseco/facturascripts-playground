@@ -100,6 +100,22 @@ describe("resolveConfiguredProxyUrl", () => {
       "http://127.0.0.1:8085/proxy",
     );
   });
+
+  it("treats [::1] and case-insensitive localhost as dev hosts", () => {
+    for (const hostname of ["[::1]", "LOCALHOST", "LocalHost"]) {
+      restores.push(
+        overrideGlobal("location", { href: `http://${hostname}:8085/` }),
+      );
+      const resolved = new URL(
+        resolveConfiguredProxyUrl({
+          proxyPath: "/proxy",
+          proxyUrl: "https://proxy.example.org/",
+        }),
+      );
+      assert.equal(resolved.hostname, hostname.toLowerCase(), hostname);
+      assert.equal(resolved.pathname, "/proxy", hostname);
+    }
+  });
 });
 
 describe("buildScopedSitePath", () => {

@@ -22,6 +22,10 @@ make lint
 make serve
 ```
 
+`make test-mutation` ejecuta la suite de pruebas de mutación (StrykerJS) en modo
+incremental. Es lenta, opcional y no forma parte de CI; consulta
+[mutation testing](mutation-testing.md).
+
 Comprobaciones de sintaxis utiles:
 
 ```bash
@@ -168,6 +172,12 @@ El proyecto esta preparado para desplegarse como sitio estatico, tanto en raiz c
 `make test` ejecuta la suite de `node --test` en `tests/*.test.mjs`. Hoy cubre helpers puros de `src/shared/` y `src/runtime/`, mas el generador del wizard.
 
 `make test-e2e` ejecuta Playwright contra una instancia local levantada con `make up`. Estas pruebas cubren el shell, los paneles laterales y la persistencia basica de la UI.
+
+`make test-mutation` ejecuta las pruebas de mutación con StrykerJS y el runner
+TAP sobre los mismos ficheros de test. Es un flujo local e incremental: no se
+ejecuta en CI y no impone un umbral de puntuación. El informe HTML queda en
+`reports/mutation/index.html`; el alcance y los criterios de triaje están en
+[mutation testing](mutation-testing.md).
 
 Cuando cambies runtime, routing o almacenamiento, usa esa suite como primer filtro y complementala con verificacion manual en navegador.
 

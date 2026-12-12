@@ -235,6 +235,7 @@ describe("blueprint helpers with a window", () => {
     const payload = await resolveBlueprintForShell("scope1", CONFIG);
     assert.equal(payload.meta.title, "Remote");
     assert.equal(fetchCalls[0].url, "https://play.test/app/demo/bp.json");
+    assert.deepEqual(fetchCalls[0].options, { cache: "no-store" });
   });
 
   it("reports a failed ?blueprint-url=", async () => {
@@ -266,6 +267,7 @@ describe("blueprint helpers with a window", () => {
       fetchCalls[0].url,
       "https://play.test/app/assets/default.json",
     );
+    assert.deepEqual(fetchCalls[0].options, { cache: "no-store" });
     assert.deepEqual(loadActiveBlueprint("scope1"), payload);
   });
 

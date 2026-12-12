@@ -3,7 +3,10 @@ import { test } from "node:test";
 
 import {
   FS_MYFILES_PATH,
+  FS_ROOT,
+  PLAYGROUND_CONFIG_PATH,
   PLAYGROUND_DB_PATH,
+  PLAYGROUND_PREPEND_PATH,
 } from "../src/runtime/bootstrap-paths.js";
 import {
   bootAfterUnreplayedCrash,
@@ -18,6 +21,68 @@ function createMessages() {
     postShell: (message) => messages.push(message),
   };
 }
+
+test("runtime paths keep the readonly core and mutable state separate", () => {
+  assert.equal(FS_ROOT, "/www/facturascripts");
+  assert.equal(FS_MYFILES_PATH, "/www/facturascripts/MyFiles");
+  assert.equal(PLAYGROUND_DB_PATH, "/persist/mutable/db/facturascripts.sqlite");
+  assert.equal(
+    PLAYGROUND_CONFIG_PATH,
+    "/persist/mutable/config/playground-state.json",
+  );
+  assert.equal(
+    PLAYGROUND_PREPEND_PATH,
+    "/internal/shared/auto_prepend_file.php",
+  );
+});
+
+// The 16 MiB default bound must not be accidentally reduced to a few bytes:
+// a normal mutable-state checkpoint (a couple of KB) has to fit.
+test("snapshot manager uses the 16 MiB default checkpoint bound", async () => {
+  const { postShell } = createMessages();
+  const snapshot = createSnapshotManager({ postShell });
+  const configPath = "/persist/mutable/config/state.json";
+  const result = await snapshot.hydrate({
+    _php: {
+      fileExists: (path) => path === "/persist/mutable",
+      isDir: (path) => path === "/persist/mutable",
+      listFiles: (path) => (path === "/persist/mutable" ? [configPath] : []),
+      readFileAsBuffer(path) {
+        if (path === PLAYGROUND_DB_PATH) return new Uint8Array([1]);
+        if (path === configPath) return new Uint8Array(2048);
+        throw new Error(`unexpected read: ${path}`);
+      },
+    },
+  });
+  assert.equal(result.captured, true);
+  assert.equal(result.persistMode, "fallback");
+});
+
+// The bounded collector accepts a checkpoint exactly at the limit.
+test("snapshot manager accepts a checkpoint exactly at the byte limit", async () => {
+  const { postShell } = createMessages();
+  const snapshot = createSnapshotManager({
+    postShell,
+    maxCrashCheckpointBytes: 3,
+  });
+  const a = "/persist/mutable/a";
+  const b = "/persist/mutable/b";
+  const result = await snapshot.hydrate({
+    _php: {
+      fileExists: (path) => path === "/persist/mutable",
+      isDir: (path) => path === "/persist/mutable",
+      listFiles: (path) => (path === "/persist/mutable" ? [a, b] : []),
+      readFileAsBuffer(path) {
+        if (path === PLAYGROUND_DB_PATH) return new Uint8Array([9]);
+        if (path === a) return new Uint8Array([1]);
+        if (path === b) return new Uint8Array([2, 3]);
+        throw new Error(`unexpected read: ${path}`);
+      },
+    },
+  });
+  assert.equal(result.captured, true);
+  assert.equal(result.persistMode, "fallback");
+});
 
 test("snapshot manager flushes pending mutable-state ops before reading the DB", async () => {
   const { messages, postShell } = createMessages();

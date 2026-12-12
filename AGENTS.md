@@ -27,6 +27,7 @@ worker, and `src/runtime/{php-loader,php-compat,bootstrap,vfs}.js`.
 | Build core bundle | `make bundle` |
 | Build and serve | `make up` |
 | Serve existing assets | `make serve` (port 8085) |
+| Run incremental mutation tests | `make test-mutation` (slow, local only) |
 
 Build requirements: Node >= 22.15 (native zstd), npm, Composer, Git. Core ships as
 streaming `tar.zst`, with no ZIP core fallback; see
@@ -108,8 +109,11 @@ Preserve existing decisions unless the task explicitly changes them.
 Use `package.json`, `Makefile`, and `playwright.config.mjs` for current commands
 and runner settings. `make test` runs Node unit tests; `make lint` checks code;
 `make format` applies formatting; `npm run test:e2e` runs browser tests.
-Run checks appropriate to the changed behavior. Documentation-only edits need
-link/frontmatter checks; they do not require rebuilding PHP or running every E2E.
+`make test-mutation` runs StrykerJS over the scoped modules
+([mutation testing](docs/mutation-testing.md)); it is an incremental, local
+workflow and is not part of CI. Run checks appropriate to the changed behavior.
+Documentation-only edits need link/frontmatter checks; they do not require
+rebuilding PHP or running every E2E.
 
 For runtime changes, verify clean boot, reload, and the affected UI flow. Reuse the
 existing specs in `tests/e2e/`: an enabled `#address-input` is a shell readiness gate,

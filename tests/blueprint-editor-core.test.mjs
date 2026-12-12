@@ -66,6 +66,38 @@ describe("highlightJson", () => {
   it("tolerates malformed JSON without throwing", () => {
     assert.doesNotThrow(() => highlightJson('{"broken": '));
   });
+
+  it("highlights compact JSON without losing tokens", () => {
+    assert.strictEqual(
+      highlightJson('{"a":1,"b":true,"c":null}'),
+      '{<span class="bp-tok-key">&quot;a&quot;</span>:' +
+        '<span class="bp-tok-number">1</span>,' +
+        '<span class="bp-tok-key">&quot;b&quot;</span>:' +
+        '<span class="bp-tok-boolean">true</span>,' +
+        '<span class="bp-tok-key">&quot;c&quot;</span>:' +
+        '<span class="bp-tok-null">null</span>}',
+    );
+  });
+
+  it("recognises a key separated from its colon by whitespace", () => {
+    assert.match(highlightJson('{"a" : 1}'), /bp-tok-key/u);
+  });
+
+  it("highlights negative, decimal and exponent numbers", () => {
+    for (const literal of ["-1", "1.5", "1e10", "1E+10", "-2.5e-3"]) {
+      assert.ok(
+        highlightJson(`{"n": ${literal}}`).includes(
+          `<span class="bp-tok-number">${literal}</span>`,
+        ),
+        literal,
+      );
+    }
+  });
+
+  it("returns an empty string for non-string input", () => {
+    assert.strictEqual(highlightJson(undefined), "");
+    assert.strictEqual(highlightJson(42), "");
+  });
 });
 
 describe("formatBlueprintText", () => {
@@ -151,6 +183,28 @@ describe("createBlueprintValidationResult", () => {
       plugins: [],
       normalized: true,
     });
+    assert.strictEqual(result.message, "✓ Valid blueprint");
+  });
+
+  it("reports empty input for non-string text", () => {
+    for (const text of [undefined, 42, null]) {
+      const result = createBlueprintValidationResult(text, {
+        normalizeBlueprint,
+      });
+      assert.strictEqual(result.valid, false);
+      assert.strictEqual(result.message, "Blueprint cannot be empty.");
+    }
+  });
+
+  it("counts plugins in the success message with correct pluralisation", () => {
+    const one = createBlueprintValidationResult('{"plugins":[{}]}', {
+      normalizeBlueprint: (value) => value,
+    });
+    assert.strictEqual(one.message, "✓ Valid blueprint · 1 plugin");
+    const two = createBlueprintValidationResult('{"plugins":[{},{}]}', {
+      normalizeBlueprint: (value) => value,
+    });
+    assert.strictEqual(two.message, "✓ Valid blueprint · 2 plugins");
   });
 });
 
