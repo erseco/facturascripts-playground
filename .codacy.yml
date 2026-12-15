@@ -1,0 +1,8 @@
+---
+# Agent skills are instructions and helper scripts for coding agents, not
+# application code: nothing in the build or the shipped runtime reads them.
+# .agents/skills/ holds third-party skills installed with `gh skill` whose
+# contents must stay verbatim (see AGENTS.md), so Codacy's findings on their
+# helper scripts and deliberately unsafe test fixtures are not actionable here.
+exclude_paths:
+  - ".agents/skills/**"
