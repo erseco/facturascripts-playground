@@ -110,6 +110,45 @@ describe("materializeBlueprintAddons", () => {
     assert.equal(rerun[0][0], "Applying blueprint settings.");
   });
 
+  it("reinstalls plugins from the journal without replaying seed or settings", async () => {
+    let downloads = 0;
+    globalThis.fetch = async () => {
+      downloads++;
+      return new Response(new Uint8Array([80, 75, 3, 4]));
+    };
+    const blueprint = {
+      plugins: [
+        {
+          name: "Demo",
+          state: "activate",
+          source: { type: "url", url: "https://example.test/demo.zip" },
+        },
+      ],
+      seed: { customers: [{ nombre: "Demo" }] },
+      settings: { Demo: { enabled: true } },
+    };
+    const first = fakePhp();
+    const { state } = await run(first, blueprint);
+    assert.equal(first.requests.length, 3);
+
+    // A new PHP instance restores /persist but gets a fresh /www tree.
+    const next = fakePhp();
+    for (const [path, bytes] of first.files) {
+      if (path.startsWith("/persist/")) next.files.set(path, bytes);
+    }
+    const { state: restored } = await run(next, blueprint);
+    assert.deepEqual(restored, state);
+    assert.deepEqual(next.requests, ["/_playground_blueprint_plugins.php"]);
+    assert.deepEqual(next.runs[0].payload, first.runs[0].payload);
+    assert.equal(next.files.has(PAYLOAD_PATH), false);
+    assert.equal(downloads, 1);
+
+    next.files.delete("/persist/addons/downloads/Demo.zip");
+    await run(next, blueprint);
+    assert.equal(downloads, 2);
+    assert.equal(next.requests.length, 2);
+  });
+
   it("downloads URL plugins through the proxy and installs them", async () => {
     const fetched = [];
     globalThis.fetch = async (url, init) => {
