@@ -16,6 +16,7 @@ import { expect, test } from "@playwright/test";
 test.describe.configure({ timeout: 420_000 });
 
 const PLUGIN = "OpCanary";
+const PLUGIN_URL = `https://example.org/${PLUGIN}.zip`;
 
 const canaryIndex = `<?php
 header('Content-Type: application/json');
@@ -84,7 +85,7 @@ const pluginZip = buildZip({
 function buildBlueprintData() {
   const payload = {
     meta: { title: "OPcache canary" },
-    plugins: [`https://example.org/${PLUGIN}.zip`],
+    plugins: [PLUGIN_URL],
   };
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
 }
@@ -114,13 +115,18 @@ for (const opcache of [false, true]) {
     const manifest = await page.request.get("assets/manifests/latest.json");
     test.skip(!manifest.ok(), "no core bundle is built here");
 
-    const servePlugin = (route) =>
-      route.fulfill({
+    let downloads = 0;
+    const servePlugin = (route) => {
+      const source = new URL(route.request().url()).searchParams.get("url");
+      if (source === PLUGIN_URL) downloads++;
+      return route.fulfill({
         status: 200,
-        contentType: "application/zip",
+        contentType:
+          source === PLUGIN_URL ? "application/zip" : "application/json",
         headers: { "access-control-allow-origin": "*" },
-        body: pluginZip,
+        body: source === PLUGIN_URL ? pluginZip : "[]",
       });
+    };
     await context.route("**/__addon_proxy__?**", servePlugin);
     await context.route("https://zip-proxy.erseco.workers.dev/**", servePlugin);
     await page.goto(
@@ -130,7 +136,7 @@ for (const opcache of [false, true]) {
     await expect(page.locator("#address-input")).toBeEnabled({
       timeout: 300_000,
     });
-    const frame = await waitForScopedFrame(page);
+    let frame = await waitForScopedFrame(page);
 
     const call = (step) =>
       frame.evaluate(
@@ -166,5 +172,20 @@ for (const opcache of [false, true]) {
     const second = await call(2);
     expect(second.status, second.body).toBe(200);
     expect(JSON.parse(second.body).value).toBe("v2");
+
+    // Applying a runtime change flushes the journal and boots a fresh PHP tree.
+    await page.locator("#panel-toggle-button").click();
+    await page.locator("#info-tab").click();
+    await page.locator("#info-opcache").setChecked(!opcache);
+    await page.locator("#config-apply").click();
+    await expect(page.locator("#log-panel")).toContainText(
+      "Persistence journal flushed",
+    );
+    await expect.poll(() => frame.isDetached()).toBe(true);
+    frame = await waitForScopedFrame(page);
+    const restored = await call(1);
+    expect(restored.status, restored.body).toBe(200);
+    expect(JSON.parse(restored.body).value).toBe("v1");
+    expect(downloads).toBe(1);
   });
 }

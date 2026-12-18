@@ -6,6 +6,19 @@ are the way they are and avoid re-investigating solved problems.
 
 ---
 
+## Restaurar los complementos al recargar la misma configuración
+
+El 18 de diciembre de 2026 se reprodujo un 404 al recargar una demo cuyo
+destino era un controlador de un complemento. El registro de instalación
+y los ZIP se recuperaban de `/persist`, pero el árbol nuevo de PHP aún
+no contenía los archivos de `Plugins/`.
+
+La instalación de los complementos se ejecuta en cada arranque. Cuando
+coinciden el manifiesto y la configuración, se reutilizan los ZIP guardados
+y se omiten los datos iniciales y los ajustes. El cambio de OPcache en las
+pruebas del navegador comprueba que la nueva instancia de PHP puede ejecutar
+el complemento con una sola descarga.
+
 ## Service Worker script URL depends only on the build
 
 **Date:** 2026-10-22

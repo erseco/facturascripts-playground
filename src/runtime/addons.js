@@ -309,6 +309,7 @@ async function runPhpScript({ php, scriptPath, scriptContents }) {
     try {
       await php.unlink(scriptPath);
     } catch {}
+    await removeNodeIfPresent(php, BLUEPRINT_PAYLOAD_PATH);
   }
 }
 
@@ -318,6 +319,7 @@ async function installAndActivatePlugins({
   publish,
   blueprint,
   proxyBaseUrl,
+  reuseDownloads,
 }) {
   const pluginResults = [];
   if (!blueprint.plugins?.length) return pluginResults;
@@ -335,15 +337,17 @@ async function installAndActivatePlugins({
 
     if (requiresDownload && sources.length > 0) {
       const sourceUrl = sources[0];
-      publish(`Downloading plugin ${plugin.name || sourceUrl}.`, 0.78);
-      const bytes = await fetchPluginArchive(
-        sourceUrl,
-        plugin.name || sourceUrl,
-        proxyBaseUrl,
-      );
       const zipFileName = `${sanitizeSegment(plugin.name || sourceUrl, "plugin")}.zip`;
       zipPath = `${PLUGIN_DOWNLOAD_DIR}/${zipFileName}`;
-      await php.writeFile(zipPath, bytes);
+      if (!reuseDownloads || !(await pathExists(php, zipPath))) {
+        publish(`Downloading plugin ${plugin.name || sourceUrl}.`, 0.78);
+        const bytes = await fetchPluginArchive(
+          sourceUrl,
+          plugin.name || sourceUrl,
+          proxyBaseUrl,
+        );
+        await php.writeFile(zipPath, bytes);
+      }
     } else if (
       plugin.source?.type === "bundled" &&
       !(await pathExists(php, targetDir))
@@ -461,24 +465,22 @@ export async function materializeBlueprintAddons({
     existingState = JSON.parse(decoder.decode(raw));
   }
 
-  if (
+  const sameBlueprint =
     existingState?.manifestVersion === manifestVersion &&
-    existingState?.blueprintHash === blueprintHash
-  ) {
-    publish(
-      "Blueprint plugins, demo seed and settings already match persisted state.",
-      0.74,
-    );
-    return existingState;
-  }
-
+    existingState?.blueprintHash === blueprintHash;
+  // Only /persist survives a reboot. Restore Plugins/ before serving any page.
   const pluginResults = await installAndActivatePlugins({
     php,
     fsRoot,
     publish,
     blueprint,
     proxyBaseUrl: resolveProxyUrl(config),
+    reuseDownloads: sameBlueprint,
   });
+  if (sameBlueprint) {
+    publish("Demo seed and settings already match persisted state.", 0.84);
+    return existingState;
+  }
   const seedSummary = await applySeedData({ php, fsRoot, publish, blueprint });
   const settingsSummary = await applySettings({
     php,
@@ -498,7 +500,5 @@ export async function materializeBlueprintAddons({
     BLUEPRINT_STATE_PATH,
     encoder.encode(JSON.stringify(nextState, null, 2)),
   );
-  await removeNodeIfPresent(php, BLUEPRINT_PAYLOAD_PATH);
-
   return nextState;
 }
