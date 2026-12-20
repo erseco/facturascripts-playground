@@ -185,6 +185,14 @@ El comportamiento es idempotente:
 - si ya existe con la misma clave natural, se actualiza
 - al recargar el scope no se duplican registros
 
+Al recargar la misma configuración, el navegador conserva la base de datos
+y los ZIP de los plugins en el almacenamiento de esa pestaña. El árbol de
+PHP se vuelve a crear. El Playground restaura los plugins antes de abrir la
+página de destino, sin repetir la carga de datos ni sobrescribir los ajustes.
+Si falta un ZIP, vuelve a solicitarlo a la URL del blueprint. Para que la
+demostración sea reproducible, usa una URL con el identificador de un commit.
+Al reiniciar con una instalación limpia se descargan de nuevo los archivos.
+
 ### Clientes
 
 La clave obligatoria es `codcliente`:
