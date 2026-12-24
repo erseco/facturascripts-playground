@@ -99,6 +99,22 @@ function bytesToKB(bytes) {
   return Math.round((bytes || 0) / 1024);
 }
 
+/**
+ * Read the rollback journal that SQLite leaves next to the DB when PHP dies in
+ * the middle of a transaction. A large transaction writes pages to the DB before
+ * it commits, and only this file can undo them: without it the DB is damaged.
+ */
+function readHotJournal(rawPhp, dbPath) {
+  const path = `${dbPath}-journal`;
+  try {
+    if (!rawPhp.fileExists(path)) return null;
+    const data = new Uint8Array(rawPhp.readFileAsBuffer(path));
+    return data.byteLength > 0 ? { path, data } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createSnapshotManager({
   postShell,
   maxCrashCheckpointBytes = DEFAULT_MAX_CRASH_CHECKPOINT_BYTES,
@@ -377,6 +393,7 @@ export function createSnapshotManager({
         savedDbSnapshot = {
           path: effectiveDbPath,
           data: new Uint8Array(data),
+          journal: readHotJournal(rawPhp, effectiveDbPath),
         };
         postShell({
           kind: "trace",
@@ -451,6 +468,15 @@ export function createSnapshotManager({
       if (savedDbSnapshot) {
         try {
           rawPhp.writeFile(savedDbSnapshot.path, savedDbSnapshot.data);
+          if (savedDbSnapshot.journal) {
+            // SQLite rolls the unfinished transaction back on its first connection.
+            const { path, data } = savedDbSnapshot.journal;
+            rawPhp.writeFile(path, data);
+            postShell({
+              kind: "trace",
+              detail: `[snapshot] restored the DB rollback journal (${data.byteLength} bytes)`,
+            });
+          }
           postShell({
             kind: "trace",
             detail: `[snapshot] restored DB (${savedDbSnapshot.data.byteLength} bytes)`,

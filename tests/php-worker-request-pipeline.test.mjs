@@ -557,6 +557,11 @@ describe("php-worker request pipeline", () => {
       new Uint8Array([1, 2, 3]),
       "the crashed DB snapshot is restored onto the new runtime",
     );
+    // The worker was configured for a clean boot. That boot is done, so the
+    // recovery boot must not clear the journal or delete the restored DB.
+    assert.equal(crashed.options.forceCleanBoot, true);
+    assert.equal(fresh.options.forceCleanBoot, false);
+    assert.equal(bootstraps.at(-1).clean, false);
     const messages = shellSince(mark);
     assert.ok(
       messages.some(
@@ -663,6 +668,26 @@ describe("php-worker request pipeline", () => {
     h.handle = async () => new Response("booted");
     const recovered = await send({ url: "https://example.test/boot-crash" });
     assert.equal(recovered.text, "booted");
+  });
+
+  it("retries a clean boot that failed as a clean boot", async () => {
+    dispatchSelf({
+      kind: "configure-blueprint",
+      blueprint: { landingPage: "/bp-landing" },
+      clean: true,
+    });
+    await pump();
+    const before = bootstraps.length;
+    h.bootstrapError = new Error("install exploded");
+    crashOnce(fatal());
+    await send({ url: "https://example.test/clean-boot" });
+    h.bootstrapError = null;
+    h.handle = async () => new Response("booted");
+    const recovered = await send({ url: "https://example.test/clean-boot" });
+    assert.equal(recovered.text, "booted");
+    const flags = bootstraps.slice(before).map(({ clean }) => clean);
+    assert.ok(flags.length >= 2);
+    assert.ok(flags.every((clean) => clean === true));
   });
 
   it("warns the shell about outbound network failures", async () => {

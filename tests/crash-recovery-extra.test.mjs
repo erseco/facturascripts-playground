@@ -469,6 +469,48 @@ describe("snapshot manager restore", () => {
     assert.deepEqual(target.mkdirs, []);
   });
 
+  it("restores the rollback journal of an unfinished transaction next to the DB", async () => {
+    const { manager, details } = createManager();
+    await manager.hydrate({
+      // The journal covers /persist, and its filter leaves SQLite temp files out.
+      flushPersistence: async () => ({ enabled: true, ok: true }),
+      _php: createFs({
+        [PLAYGROUND_DB_PATH]: [1, 2, 3],
+        [`${PLAYGROUND_DB_PATH}-journal`]: [7, 8],
+      }),
+    });
+    const target = createFs();
+    await manager.restore({ _php: target });
+    assert.deepEqual(bytes(target, PLAYGROUND_DB_PATH), [1, 2, 3]);
+    assert.deepEqual(bytes(target, `${PLAYGROUND_DB_PATH}-journal`), [7, 8]);
+    assert.ok(
+      details("trace").includes(
+        "[snapshot] restored the DB rollback journal (2 bytes)",
+      ),
+    );
+  });
+
+  it("leaves no journal next to the DB when there is none to undo", async () => {
+    for (const [entries, options] of [
+      [{}, {}],
+      [{ [`${PLAYGROUND_DB_PATH}-journal`]: [] }, {}],
+      [
+        { [`${PLAYGROUND_DB_PATH}-journal`]: [7] },
+        { unreadable: [`${PLAYGROUND_DB_PATH}-journal`] },
+      ],
+    ]) {
+      const { manager } = createManager();
+      const result = await manager.hydrate({
+        flushPersistence: async () => ({ enabled: true, ok: true }),
+        _php: createFs({ [PLAYGROUND_DB_PATH]: [1], ...entries }, options),
+      });
+      assert.equal(result.captured, true);
+      const target = createFs();
+      await manager.restore({ _php: target });
+      assert.deepEqual([...target.files.keys()], [PLAYGROUND_DB_PATH]);
+    }
+  });
+
   it("restores the MyFiles checkpoint alone", async () => {
     const { manager, details } = createManager();
     const docPath = `${FS_MYFILES_PATH}/doc.txt`;
