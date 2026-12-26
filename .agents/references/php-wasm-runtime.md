@@ -27,12 +27,11 @@ outside installed skill directories; read the section needed for the task.
   [bundle design](../../docs/streaming-tar-zst-core-bundle.md).
 - `facturascripts-fs-journal:<scope>` persists mutable state; SQLite remains
   /persist/mutable/db/facturascripts.sqlite with foreign keys enabled.
-- OPcache is separately journaled by PHP version **and exact core bundle SHA-256**.
-  See buildOpcacheKey in php-loader.js and opcacheDatabaseName in fs-persistence.js.
-  Never reduce this to Nextcloud's PHP-version-only key. Clean boot clears the
-  scope journal and the selected OPcache journal, then reinitializes journaling.
+- OPcache bytecode is not journaled: extraction gives files fresh mtimes each boot,
+  so restored entries never validate. Clean boot clears the scope journal, then
+  reinitializes journaling.
 - Preserve blueprint materialization fingerprints and idempotent settings/seeds.
-  Reload should not unnecessarily reinstall plugins or reset user edits.
+  Reload must reinstall plugins from the saved ZIPs without resetting user edits.
 - Read php-worker.js and src/runtime/crash-recovery.js for checkpoint coverage,
   failure fallback, and restart limits; keep coherent DB/file snapshots and safe
   request replay. Do not borrow Moodle's filedir or cache-exclusion rules.

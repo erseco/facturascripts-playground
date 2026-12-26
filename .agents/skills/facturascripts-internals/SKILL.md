@@ -54,7 +54,7 @@ for deploy, SQLite, or cache decisions. Inspect `bootstrap.js` for boot,
 
 - No application state survives in PHP globals between requests. Durable session state is files, SQLite, cookies, and the IndexedDB filesystem journal.
 - FacturaScripts expects top-window navigation and uses `parent.document.location` for clickable rows. Preserve the service-worker `parent === window` override and rewriting of `data-href` as well as `href`, `src`, and `action`.
-- Reset/clean boot clears both the per-scope mutable journal and the bundle-specific OPcache journal.
+- Reset/clean boot clears the per-scope mutable journal; OPcache bytecode is not journaled.
 - Keep `Dinamic`, `MyFiles`, and `Plugins` writable; do not copy the entire readonly core into persistence.
 - Source patches and compatibility edits must be gated to the WASM/playground need and retained in build/runtime code, not hidden in generated bundles.
 
