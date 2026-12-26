@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ?db=mysql runs FacturaScripts' own MySQL engine on a SQLite file.
+// FacturaScripts' own MySQL engine, on a SQLite file.
 test.describe.configure({ timeout: 300_000 });
 
 const NAME = "Fabricante O'Brien ñ";
@@ -30,17 +30,12 @@ async function expectListed(page, listed) {
   await expect(rows).toHaveCount(listed ? 1 : 0);
 }
 
-test("MySQL mode installs, keeps data on reload and never mixes with SQLite", async ({
+test("installs, keeps data on reload and accepts old ?db=mysql links", async ({
   page,
-  context,
 }) => {
-  await page.goto("/?db=mysql");
+  await page.goto("/");
   await waitForDashboard(page);
   const frame = page.locator("#site-frame");
-  const scope = new URL(
-    await frame.getAttribute("src"),
-    page.url(),
-  ).searchParams.get("scope");
 
   await open(page, "/About");
   await expect(remote(page).locator("body")).toContainText(
@@ -66,20 +61,9 @@ test("MySQL mode installs, keeps data on reload and never mixes with SQLite", as
   await expect(frame).not.toHaveAttribute("src", /clean=1/);
   await expectListed(page, true);
 
-  // Without the flag: a clean site on the SQLite engine.
-  await page.goto("/");
+  // Links from when this was an option open the same site.
+  await page.goto("/?db=mysql");
   await waitForDashboard(page);
-  await expect(frame).toHaveAttribute("src", /clean=1/);
-  await expect(frame).not.toHaveAttribute("src", /[?&]db=/);
-  await expectListed(page, false);
-  await page.waitForTimeout(2_500);
-  await page.close();
-
-  // A new tab has no session state, so here the runtime notices the change.
-  const other = await context.newPage();
-  await other.goto(`/?db=mysql&scope=${scope}`);
-  await waitForDashboard(other);
-  await expect(other.locator("#log-panel")).toContainText(
-    "Cleaning previous state.",
-  );
+  await expect(frame).not.toHaveAttribute("src", /clean=1/);
+  await expectListed(page, true);
 });

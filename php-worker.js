@@ -2,7 +2,6 @@ import {
   isOpcacheEnabled,
   loadPlaygroundConfig,
 } from "./src/shared/config.js";
-import { dbPathForMode, resolveDbMode } from "./src/shared/db-mode.js";
 import {
   createPhpBridgeChannel,
   createShellChannel,
@@ -30,7 +29,6 @@ let scopeId = workerUrl.searchParams.get("scope");
 let runtimeId = workerUrl.searchParams.get("runtime");
 let coreVersion = workerUrl.searchParams.get("core") || "";
 let opcacheParam = workerUrl.searchParams.get("opcache") || null;
-let dbMode = resolveDbMode(workerUrl.searchParams.get("db"));
 
 let instanceId = workerUrl.searchParams.get("instance");
 let bridgeChannel = null;
@@ -225,7 +223,6 @@ async function getRuntimeState() {
       clean: forceCleanBoot,
       coreVersion,
       corePrefetch,
-      dbMode,
       php,
       publish,
       runtimeId,
@@ -375,7 +372,7 @@ function installBridgeListener() {
         try {
           const currentState = await runtimeStatePromise;
           if (currentState?.php?._php) {
-            await snapshot.hydrate(currentState.php, dbPathForMode(dbMode));
+            await snapshot.hydrate(currentState.php);
           }
         } catch (hydrateErr) {
           postShell({
@@ -512,7 +509,6 @@ function installMessageListener() {
       instanceId = params.instanceId;
       coreVersion = params.coreVersion || "";
       opcacheParam = params.opcacheParam || null;
-      dbMode = resolveDbMode(params.dbMode);
     }
     bridgeChannel?.close();
     bridgeChannel = new BroadcastChannel(createPhpBridgeChannel(scopeId));

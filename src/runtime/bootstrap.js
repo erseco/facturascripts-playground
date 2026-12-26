@@ -3,15 +3,10 @@ import {
   buildEffectivePlaygroundConfig,
   normalizeBlueprint,
 } from "../shared/config.js";
-import {
-  MYSQL_DB_PATH,
-  resolveDbMode,
-  SQLITE_DB_PATH,
-} from "../shared/db-mode.js";
 import { materializeBlueprintAddons } from "./addons.js";
 import {
   FS_ROOT,
-  MYSQLI_SHIM_PATH,
+  OLD_DB_PATH,
   PLAYGROUND_CONFIG_PATH,
   PLAYGROUND_DB_PATH,
   PLAYGROUND_PREPEND_PATH,
@@ -36,24 +31,15 @@ const decoder = new TextDecoder();
 // The mysqli class of the MySQL mode (php/mysqli.php) takes the SQLite file as
 // the host. Charset and collation are the ones the FacturaScripts installer
 // writes for a new MySQL database.
-function buildDbConfigPhp(dbMode) {
-  if (!resolveDbMode(dbMode)) {
-    return `define('FS_DB_TYPE', 'sqlite');
-define('FS_DB_HOST', '');
-define('FS_DB_NAME', '${SQLITE_DB_PATH}');`;
-  }
-  return `define('FS_DB_TYPE', 'mysql');
-define('FS_DB_HOST', '${MYSQL_DB_PATH}');
-define('FS_DB_NAME', 'facturascripts');
-define('FS_MYSQL_CHARSET', 'utf8mb4');
-define('FS_MYSQL_COLLATE', 'utf8mb4_unicode_520_ci');`;
-}
-
-function buildConfigPhp(config, dbMode) {
+function buildConfigPhp(config) {
   return `<?php
 defined('FS_ROUTE') || define('FS_ROUTE', '');
 defined('FS_FOLDER') || define('FS_FOLDER', '${FS_ROOT}');
-${buildDbConfigPhp(dbMode)}
+define('FS_DB_TYPE', 'mysql');
+define('FS_DB_HOST', '${PLAYGROUND_DB_PATH}');
+define('FS_DB_NAME', 'facturascripts');
+define('FS_MYSQL_CHARSET', 'utf8mb4');
+define('FS_MYSQL_COLLATE', 'utf8mb4_unicode_520_ci');
 define('FS_DB_PORT', 0);
 define('FS_DB_USER', '');
 define('FS_DB_PASS', '');
@@ -234,7 +220,6 @@ export async function bootstrapFacturaScripts({
   clean,
   coreVersion = "",
   corePrefetch = null,
-  dbMode = null,
   php,
   publish,
   runtimeId,
@@ -256,9 +241,7 @@ export async function bootstrapFacturaScripts({
   );
 
   const existingState = await readPlaygroundState(php);
-  // The database mode is part of the version: a scope last booted in the other
-  // mode is reinstalled, and its blueprint data is seeded again.
-  const manifestVersion = `${manifestState.release || ""}:${manifestState.sha256 || ""}${resolveDbMode(dbMode) ? ":mysql" : ""}`;
+  const manifestVersion = `${manifestState.release || ""}:${manifestState.sha256 || ""}`;
   const versionMatch = existingState?.manifestVersion === manifestVersion;
   const skipInstall = versionMatch && !clean;
 
@@ -269,8 +252,8 @@ export async function bootstrapFacturaScripts({
   ) {
     publish("Cleaning previous state.", 0.22);
     for (const path of [
-      SQLITE_DB_PATH,
-      MYSQL_DB_PATH,
+      PLAYGROUND_DB_PATH,
+      OLD_DB_PATH,
       PLAYGROUND_CONFIG_PATH,
     ]) {
       const about = await php.analyzePath(path);
@@ -288,15 +271,6 @@ export async function bootstrapFacturaScripts({
     publish,
     bytes: prefetched?.bytes ?? null,
   });
-
-  if (
-    resolveDbMode(dbMode) &&
-    !(await php.analyzePath(MYSQLI_SHIM_PATH))?.exists
-  ) {
-    throw new Error(
-      `This FacturaScripts bundle does not include the MySQL-on-SQLite library (${MYSQLI_SHIM_PATH}). Rebuild the bundle or remove ?db=mysql.`,
-    );
-  }
 
   publish("Creating mutable directory layout.", 0.4);
   const mutableDirs = [
@@ -327,13 +301,13 @@ export async function bootstrapFacturaScripts({
   publish("Writing config.php.", 0.45);
   await php.writeFile(
     `${FS_ROOT}/config.php`,
-    encoder.encode(buildConfigPhp(config, dbMode)),
+    encoder.encode(buildConfigPhp(config)),
   );
 
   publish("Writing PHP prepend file.", 0.48);
   await php.writeFile(
     PLAYGROUND_PREPEND_PATH,
-    encoder.encode(buildPhpPrepend(dbMode)),
+    encoder.encode(buildPhpPrepend()),
   );
 
   const phpIniContent = [

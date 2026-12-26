@@ -9,8 +9,7 @@ import {
   PLAYGROUND_DB_PATH,
   startCoreArchivePrefetch,
 } from "../src/runtime/bootstrap.js";
-import { MYSQLI_SHIM_PATH } from "../src/runtime/bootstrap-paths.js";
-import { MYSQL_DB_PATH } from "../src/shared/db-mode.js";
+import { OLD_DB_PATH } from "../src/runtime/bootstrap-paths.js";
 
 const decoder = new TextDecoder();
 const BUNDLE = gzipSync(
@@ -126,7 +125,9 @@ describe("bootstrapFacturaScripts", () => {
 
     const configPhp = text(php, `${FS_ROOT}/config.php`);
     assert.match(configPhp, /define\('FS_LANG', 'es_ES'\);/);
-    assert.ok(configPhp.includes(`FS_DB_NAME', '${PLAYGROUND_DB_PATH}'`));
+    assert.match(configPhp, /define\('FS_DB_TYPE', 'mysql'\);/);
+    assert.ok(configPhp.includes(`FS_DB_HOST', '${PLAYGROUND_DB_PATH}'`));
+    assert.match(configPhp, /'FS_MYSQL_COLLATE', 'utf8mb4_unicode_520_ci'/);
     const ini = text(php, "/php.ini");
     assert.match(ini, /date\.timezone = Europe\/Madrid/);
     assert.match(ini, /display_errors = Off/);
@@ -183,40 +184,11 @@ describe("bootstrapFacturaScripts", () => {
     assert.ok(php.requests.includes("/_playground_wizard.php"));
   });
 
-  it("runs the MySQL engine on its own database with ?db=mysql", async () => {
+  it("deletes the database that the SQLite engine left", async () => {
     const php = createFakePhp();
-    php.files.set(MYSQLI_SHIM_PATH, "<?php");
-    await run(php, { dbMode: "mysql" });
-    const configPhp = text(php, `${FS_ROOT}/config.php`);
-    assert.match(configPhp, /define\('FS_DB_TYPE', 'mysql'\);/);
-    assert.ok(configPhp.includes(`FS_DB_HOST', '${MYSQL_DB_PATH}'`));
-    assert.match(configPhp, /'FS_MYSQL_COLLATE', 'utf8mb4_unicode_520_ci'/);
-    assert.ok(!configPhp.includes(PLAYGROUND_DB_PATH));
-  });
-
-  it("reinstalls a scope that was last booted in the other database mode", async () => {
-    const php = createFakePhp();
-    php.files.set(MYSQLI_SHIM_PATH, "<?php");
-    await run(php);
-    php.files.set(PLAYGROUND_DB_PATH, new Uint8Array([1]));
-    for (const [dbMode, other] of [
-      ["mysql", PLAYGROUND_DB_PATH],
-      [null, MYSQL_DB_PATH],
-    ]) {
-      php.requests.length = 0;
-      const { messages } = await run(php, { dbMode });
-      assert.ok(messages.includes("Cleaning previous state."));
-      assert.ok(!php.files.has(other));
-      assert.ok(php.requests.includes("/_playground_wizard.php"));
-      php.files.set(MYSQL_DB_PATH, new Uint8Array([1]));
-    }
-  });
-
-  it("explains a bundle without the MySQL library", async () => {
-    await assert.rejects(
-      run(createFakePhp(), { dbMode: "mysql" }),
-      /does not include the MySQL-on-SQLite library/,
-    );
+    php.files.set(OLD_DB_PATH, new Uint8Array([1]));
+    await run(php, { clean: true });
+    assert.ok(!php.files.has(OLD_DB_PATH));
   });
 
   it("resets on a manifest version mismatch only when configured to", async () => {

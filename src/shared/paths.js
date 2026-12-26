@@ -1,5 +1,3 @@
-import { resolveDbMode } from "./db-mode.js";
-
 /**
  * Resolve a path relative to the project root. In the bundled worker,
  * __APP_ROOT__ (injected by esbuild) provides the root. Outside the
@@ -41,7 +39,6 @@ export function resolveRemoteUrl(
   path = "/",
   coreVersion = "",
   opcache = null,
-  dbMode = null,
 ) {
   const url = new URL("./remote.html", window.location.href);
   url.searchParams.set("scope", scopeId);
@@ -52,9 +49,6 @@ export function resolveRemoteUrl(
   }
   if (opcache) {
     url.searchParams.set("opcache", opcache);
-  }
-  if (dbMode) {
-    url.searchParams.set("db", dbMode);
   }
   return url;
 }
@@ -164,15 +158,9 @@ function djb2(value) {
 // reloads to decide whether to reset the persisted env: a different blueprint
 // source => different key => clean boot; the same source => same key => keep the
 // persisted data. Keyed by the source (URL value / inline param), not the
-// resolved object, so it stays stable across reloads. The database mode is part
-// of it, because each mode has its own database; the default mode adds nothing.
+// resolved object, so it stays stable across reloads.
 export function blueprintSourceKey(href = window.location.href) {
   const params = new URL(href).searchParams;
-  const dbMode = resolveDbMode(params.get("db"));
-  return `${blueprintKey(params)}${dbMode ? `|db:${dbMode}` : ""}`;
-}
-
-function blueprintKey(params) {
   const url = params.get("blueprint-url");
   if (url) {
     return `url:${url}`;

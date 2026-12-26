@@ -17,8 +17,8 @@ for deploy, SQLite, or cache decisions. Inspect `bootstrap.js` for boot,
 ## Core source and database
 
 - Core lives at `/www/facturascripts`; mutable DB/config/session state lives under `/persist/mutable`. Writable application trees are `Dinamic`, `MyFiles`, and `Plugins`.
-- SQLite support comes from the fork branches, not a build-time patch: `feature/add-sqlite-support` for dev and generated `feature/add-sqlite-support-stable` for stable. Never commit manually to the generated stable branch.
-- `config.php` must keep `FS_DB_TYPE = sqlite`, `FS_DB_NAME = /persist/mutable/db/facturascripts.sqlite`, foreign keys enabled, and core/addon updates disabled inside the readonly playground.
+- The core is official and has no database patches: `FS_CHANNEL=stable` is the release ZIP and `dev` is `master` of `NeoRazorX/facturascripts`. The bundled `mysql-shim` library and `php/mysqli.php` run its `MysqlEngine` on a SQLite file.
+- `config.php` must keep `FS_DB_TYPE = mysql`, `FS_DB_HOST = /persist/mutable/db/facturascripts.mysql.sqlite`, foreign keys enabled, and core/addon updates disabled inside the readonly playground.
 - Connect through `FacturaScripts\Core\Base\DataBase` after loading `config.php` and `vendor/autoload.php`. Never replace the file DB with `:memory:`; PHP state and PDO connections end after each request.
 - Preserve the readonly-core/mutable-overlay split and the OPcache namespace keyed by PHP version plus exact bundle SHA-256.
 
@@ -67,6 +67,6 @@ Apply the checks relevant to the changed behavior.
 - [ ] Models use `FacturaScripts\Dinamic` and seed records upsert by stable keys.
 - [ ] Plugin add/enable and settings changes survive a reload without rerunning unnecessarily.
 - [ ] Forja caches are reseeded by the prepend and survive `Cache::clear()`.
-- [ ] SQLite remains `/persist/mutable/db/facturascripts.sqlite` with foreign keys enabled.
+- [ ] The database remains `/persist/mutable/db/facturascripts.mysql.sqlite` with foreign keys enabled.
 - [ ] Clickable rows navigate inside the scoped runtime rather than replacing the host iframe.
 - [ ] Clean boot, reload, autologin, and the selected stable/dev bundle work in a real browser.
