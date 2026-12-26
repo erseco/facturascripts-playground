@@ -1,7 +1,9 @@
-import { SQLITE_DB_PATH } from "../shared/db-mode.js";
-
-// Database of the default mode; dbPathForMode() resolves the active one.
-export const PLAYGROUND_DB_PATH = SQLITE_DB_PATH;
+// FacturaScripts runs its MySQL engine; mysql-shim keeps the data in this SQLite file.
+// Keep the ".sqlite" suffix: fs-persistence skips the journal next to it by name.
+export const PLAYGROUND_DB_PATH =
+  "/persist/mutable/db/facturascripts.mysql.sqlite";
+// Used until the playground left FacturaScripts' SQLite engine. Only to delete it.
+export const OLD_DB_PATH = "/persist/mutable/db/facturascripts.sqlite";
 export const PLAYGROUND_CONFIG_PATH =
   "/persist/mutable/config/playground-state.json";
 export const PLAYGROUND_PREPEND_PATH = "/internal/shared/auto_prepend_file.php";

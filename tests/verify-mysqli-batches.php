@@ -1,6 +1,6 @@
 <?php
 
-// Run by tests/db-mode.test.mjs: a long statement must do what MySQL would do
+// Run by tests/mysql-shim.test.mjs: a long statement must do what MySQL would do
 // with it whole. Argument: a directory built by scripts/fetch-mysql-shim.sh.
 // The class is renamed because a PHP CLI usually has the real mysqli.
 require $argv[1] . '/autoload.php';

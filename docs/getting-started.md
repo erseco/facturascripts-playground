@@ -94,10 +94,8 @@ Para compilar contra otro fork o rama de FacturaScripts:
 FS_REF=https://github.com/<org>/facturascripts.git FS_REF_BRANCH=<branch> make bundle
 ```
 
-Por defecto el proyecto usa:
-
-- `FS_REF=https://github.com/erseco/facturascripts.git`
-- `FS_REF_BRANCH=feature/add-sqlite-support`
+Por defecto se usa el ZIP oficial de la ultima version estable. Con
+`FS_CHANNEL=dev make bundle` se usa la rama `master` de `NeoRazorX/facturascripts`.
 
 ## Previsualizar la documentacion
 

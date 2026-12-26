@@ -42,19 +42,14 @@ extraction aligned. Generated output is under `assets/facturascripts/`,
 ## FacturaScripts invariants
 
 - Core lives at `/www/facturascripts`; mutable DB/config/session paths are under
-  `/persist/mutable`. SQLite is `/persist/mutable/db/facturascripts.sqlite`.
+  `/persist/mutable`. The database is the SQLite file `/persist/mutable/db/facturascripts.mysql.sqlite`.
   Keep `Dinamic`, `MyFiles`, and `Plugins` writable and foreign keys enabled.
-- SQLite comes from the `erseco/facturascripts` fork. `FS_CHANNEL=dev` selects
-  `feature/add-sqlite-support`; `stable` selects the generated
-  `feature/add-sqlite-support-stable`. Never commit manually to that generated
-  stable branch. Local source overrides use `FS_REF` and `FS_REF_BRANCH`.
-  See the [channel design](docs/superpowers/specs/2026-07-31-sqlite-version-branches-design.md)
-  and current build scripts when changing source selection.
-- `?db=mysql` (experimental) runs the unmodified `MysqlEngine` through the global
-  `mysqli` class of `php/mysqli.php` and the bundled `mysql-shim` library, on
-  `/persist/mutable/db/facturascripts.mysql.sqlite`. A mode switch is a clean install.
-  Without the flag nothing may change. See
-  [docs/development.md](docs/development.md#dialecto-mysql-experimental-dbmysql).
+- The core is official and has no database patches: `FS_CHANNEL=stable` (default) is
+  the release ZIP and `dev` is `master` of `NeoRazorX/facturascripts`. Local source
+  overrides use `FS_REF` and `FS_REF_BRANCH`.
+- FacturaScripts runs its unmodified `MysqlEngine` through the global `mysqli` class of
+  `php/mysqli.php` and the bundled `mysql-shim` library. See
+  [docs/development.md](docs/development.md#base-de-datos).
 - `facturascripts-fs-journal:<scope>` persists mutable state; clean boot clears it.
   OPcache bytecode (`/internal/shared/opcache`) is not persisted: the bundle is
   re-extracted with fresh mtimes every boot, so a journaled cache never validated.

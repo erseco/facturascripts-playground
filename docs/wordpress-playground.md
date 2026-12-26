@@ -41,7 +41,7 @@ En un arranque limpio, el runtime:
 - el payload de este proyecto es FacturaScripts
 - el docroot efectivo es `/www/facturascripts`
 - el bundle se guarda en `assets/facturascripts/`
-- la base de datos es SQLite en `/persist/mutable/db/facturascripts.sqlite`
+- la base de datos es un fichero SQLite, `/persist/mutable/db/facturascripts.mysql.sqlite`
 - el blueprint actual es mucho mas pequeno y esta centrado en login, locale, timezone y landing page
 
 ## Restricciones practicas

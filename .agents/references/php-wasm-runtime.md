@@ -26,7 +26,7 @@ outside installed skill directories; read the section needed for the task.
   Keep Dinamic, MyFiles, and Plugins writable. See
   [bundle design](../../docs/streaming-tar-zst-core-bundle.md).
 - `facturascripts-fs-journal:<scope>` persists mutable state; SQLite remains
-  /persist/mutable/db/facturascripts.sqlite with foreign keys enabled.
+  /persist/mutable/db/facturascripts.mysql.sqlite with foreign keys enabled.
 - OPcache bytecode is not journaled: extraction gives files fresh mtimes each boot,
   so restored entries never validate. Clean boot clears the scope journal, then
   reinitializes journaling.

@@ -220,13 +220,13 @@ describe("generate-manifest.mjs", () => {
       "--bundle",
       bundle,
       "--channel",
-      "stable",
+      "browser",
       "--release",
       "2025.1",
       "--sourceRepository",
-      "https://github.com/erseco/facturascripts",
+      "https://github.com/NeoRazorX/facturascripts",
       "--sourceBranch",
-      "feature/add-sqlite-support-stable",
+      "master",
       "--sourceCommit",
       "abc123",
       "--fileCount",
@@ -237,11 +237,11 @@ describe("generate-manifest.mjs", () => {
 
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     assert.equal(manifest.schemaVersion, 2);
-    assert.equal(manifest.channel, "stable");
+    assert.equal(manifest.channel, "browser");
     assert.equal(manifest.release, "2025.1");
     assert.deepEqual(manifest.source, {
-      repository: "https://github.com/erseco/facturascripts",
-      branch: "feature/add-sqlite-support-stable",
+      repository: "https://github.com/NeoRazorX/facturascripts",
+      branch: "master",
       commit: "abc123",
     });
     assert.equal(manifest.bundle.path, "bundles/core.tar.zst");

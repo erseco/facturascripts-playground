@@ -337,6 +337,10 @@ export function wrapPhpInstance(
       php.writeFile(path, data);
     },
 
+    async unlink(path) {
+      php.unlink(path);
+    },
+
     async readFile(path) {
       return php.readFileAsBuffer(path);
     },

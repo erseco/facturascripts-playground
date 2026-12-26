@@ -25,7 +25,10 @@ function createMessages() {
 test("runtime paths keep the readonly core and mutable state separate", () => {
   assert.equal(FS_ROOT, "/www/facturascripts");
   assert.equal(FS_MYFILES_PATH, "/www/facturascripts/MyFiles");
-  assert.equal(PLAYGROUND_DB_PATH, "/persist/mutable/db/facturascripts.sqlite");
+  assert.equal(
+    PLAYGROUND_DB_PATH,
+    "/persist/mutable/db/facturascripts.mysql.sqlite",
+  );
   assert.equal(
     PLAYGROUND_CONFIG_PATH,
     "/persist/mutable/config/playground-state.json",

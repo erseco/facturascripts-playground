@@ -6,6 +6,23 @@ are the way they are and avoid re-investigating solved problems.
 
 ---
 
+## Official FacturaScripts with MySQL as the only database
+
+**Date:** 2026-12-26
+**Context:** The SQLite engine only existed in our fork (NeoRazorX/facturascripts#1908),
+which had to follow every release. The MySQL mode below runs the official code.
+**Decision:** build from the official release ZIP (`stable`) and from upstream `master`
+(`dev`), and remove the SQLite mode, its generated branch and its workflow.
+
+- `?db=mysql` links still work: the parameter is ignored.
+- Data saved with the SQLite engine is not converted. The new bundle starts a clean
+  site, and the boot that resets the scope deletes the old database file.
+- Right after a release, `master` can have the same version as `stable`. Manifests are
+  named by version, so only `stable` is published then.
+- This replaces the entry "SQLite por canal en vez de por version".
+
+---
+
 ## Experimental MySQL dialect with `?db=mysql`
 
 **Date:** 2026-12-26
