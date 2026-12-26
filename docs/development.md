@@ -254,8 +254,6 @@ funcionando: el parametro ya no hace nada.
 Limites:
 
 - Los textos se comparan sin distinguir mayusculas (solo ASCII), pero si acentos.
-- `ALTER TABLE ... RENAME COLUMN` falla, asi que un plugin que renombre una columna con
-  `rename` en su XML no se actualiza.
 - Solo existe la parte de `mysqli` que implementa la libreria: no hay sentencias
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
