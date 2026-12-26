@@ -14,12 +14,17 @@ mkdir -p "$CACHE_DIR"
 if [ -z "${FS_REF:-}" ]; then
   case "${FS_CHANNEL:-stable}" in
     stable)
+      if [ -n "${FS_REF_BRANCH:-}" ]; then
+        echo "FS_REF_BRANCH necesita FS_REF o FS_CHANNEL=dev" >&2
+        exit 1
+      fi
       VERSION=$("$SCRIPT_DIR/detect-official-versions.sh" stable)
       RELEASE_DIR="$CACHE_DIR/release-$VERSION"
       if [ ! -d "$RELEASE_DIR" ]; then
         # Se prepara aparte y se renombra: una descarga cortada no deja nada a medias.
         WORK=$(mktemp -d "$CACHE_DIR/work.XXXXXX")
         trap 'rm -rf "$WORK"' EXIT
+        trap 'exit 1' INT TERM
         curl --fail --location --silent --show-error --retry 3 --output "$WORK/core.zip" \
           "https://facturascripts.com/DownloadBuild/1/$VERSION"
         unzip -q "$WORK/core.zip" -d "$WORK"

@@ -26,6 +26,7 @@ function fakePhp({ files = {}, dirs = [], response = {}, chdir } = {}) {
     isDir: (path) => dirSet.has(path),
     mkdir: (path) => dirSet.add(path),
     writeFile: (path, data) => fileMap.set(path, data),
+    unlink: (path) => fileMap.delete(path),
     async run(args) {
       runs.push(args);
       const next = typeof response === "function" ? response(args) : response;
@@ -352,6 +353,8 @@ describe("wrapPhpInstance helpers", () => {
       new TextDecoder().decode(await wrapped.readFile("/new/a.txt")),
       "abc",
     );
+    await wrapped.unlink("/new/a.txt");
+    assert.equal(php.fileMap.has("/new/a.txt"), false);
     await wrapped.run("<?php echo 1;");
     assert.deepEqual(php.runs.at(-1), { code: "<?php echo 1;" });
     const handler = () => {};

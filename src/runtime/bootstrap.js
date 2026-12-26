@@ -28,7 +28,7 @@ export {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-// The mysqli class of the MySQL mode (php/mysqli.php) takes the SQLite file as
+// The mysqli class (php/mysqli.php) takes the SQLite file as
 // the host. Charset and collation are the ones the FacturaScripts installer
 // writes for a new MySQL database.
 function buildConfigPhp(config) {

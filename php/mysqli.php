@@ -3,7 +3,7 @@
 /**
  * The global mysqli class for PHP WASM, which has no mysqli extension.
  *
- * Only loaded with ?db=mysql, from the PHP prepend file. FacturaScripts'
+ * Loaded from the PHP prepend file. FacturaScripts'
  * MysqlEngine (and plugins that use the class) then run unmodified: the
  * statements are answered by mysql-shim on a SQLite file.
  *

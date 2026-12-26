@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the MySQL-dialect-on-SQLite library of the experimental ?db=mysql mode.
+# Install the MySQL-dialect-on-SQLite library.
 #
 # The library is https://github.com/erseco/mysql-shim. It is taken from a pinned
 # commit, and its own bin/build-dist.sh adds the WordPress translator (pinned and

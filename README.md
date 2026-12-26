@@ -46,7 +46,7 @@ La configuracion base esta en [playground.config.json](playground.config.json).
 | --- | --- |
 | `make deps` | Instala dependencias npm |
 | `make prepare` | Sincroniza dependencias del runtime y prepara assets WASM |
-| `make bundle` | Descarga FacturaScripts, ejecuta Composer, instala assets frontend y genera el bundle readonly |
+| `make bundle` | Descarga FacturaScripts, instala sus dependencias si hace falta y genera el bundle readonly |
 | `make serve` | Arranca el servidor local en `PORT` (por defecto `8085`) |
 | `make up` | Ejecuta `make bundle` y luego `make serve` |
 | `make test` | Ejecuta la suite de tests unitarios |
@@ -227,14 +227,14 @@ Durante el build:
 - se descarga el codigo fuente
 - se eliminan directorios no necesarios para el navegador
 - se parchean algunas comprobaciones de extensiones no disponibles en WASM
-- se ejecuta `composer install`
+- si existe `composer.json`, se ejecuta `composer install`
 - si existe `package.json`, se ejecuta `npm install --production`
 - se genera el bundle readonly del core en `assets/facturascripts/`
 - se actualiza el manifiesto en `assets/manifests/latest.json`
 
 En los despliegues, GitHub Actions genera dos bundles: el canal `stable`, desde la
-última versión oficial de FacturaScripts, y el canal de desarrollo, desde la rama de
-trabajo del fork. El selector de la sección **Info** permite cambiar entre las
+última versión oficial de FacturaScripts, y el canal de desarrollo, desde la rama
+`master` oficial. El selector de la sección **Info** permite cambiar entre las
 versiones publicadas; el cambio reinicia la instalación porque cada bundle mantiene
 un core readonly distinto.
 

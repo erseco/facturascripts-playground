@@ -48,7 +48,7 @@ jobs:
           stable=$(scripts/detect-official-versions.sh stable)
           dev=$(curl --fail --silent --show-error --location --retry 3 \
             'https://raw.githubusercontent.com/NeoRazorX/facturascripts/master/Core/Kernel.php' \
-            | sed -nE '/function version\(\)/,/return/ s/.*return[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' | head -1)
+            | sed -nE '/function version\(\)/,/return/ s/.*return[[:space:]]+([0-9]+(\.[0-9]+)?).*/\1/p' | head -1)
           case "$dev" in
             [0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9].*) ;;
             *) echo "Version dev con formato inesperado: '$dev'" >&2; exit 1 ;;
