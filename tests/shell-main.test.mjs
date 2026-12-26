@@ -466,7 +466,7 @@ describe("shell boot", () => {
 
   it("skips a saved /login path when autologin is on and honours URL overrides", async () => {
     const shell = await bootShell({
-      href: "https://play.test/app/index.html?scope=s1&version=2024&opcache=0",
+      href: "https://play.test/app/index.html?scope=s1&version=2024&opcache=0&db=mysql",
       session: {
         "facturascripts-playground:s1:state": JSON.stringify({
           runtimeId: "php84",
@@ -479,6 +479,7 @@ describe("shell boot", () => {
     assert.equal(frameUrl.searchParams.get("path"), "/");
     assert.equal(frameUrl.searchParams.get("core"), "2024");
     assert.equal(frameUrl.searchParams.get("opcache"), "0");
+    assert.equal(frameUrl.searchParams.get("db"), "mysql");
     assert.equal(shell.$("#info-opcache").checked, false);
   });
 

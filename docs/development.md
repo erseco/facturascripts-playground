@@ -236,6 +236,38 @@ Origen: Moodle Playground
 [ADR-0038](https://github.com/ateeducacion/moodle-playground/blob/main/docs/architecture/adr/ADR-0038-opcache-file-cache-timestamp-validation.md)
 y [ADR-0039](https://github.com/ateeducacion/moodle-playground/blob/main/docs/architecture/adr/ADR-0039-experimental-opcache-via-sapi-name.md).
 
+## Dialecto MySQL experimental (`?db=mysql`)
+
+Sin el parametro, FacturaScripts usa el motor SQLite del fork. Con `?db=mysql` usa su
+motor MySQL sin modificar (`MysqlEngine`), que es el que tienen las instalaciones reales.
+Sirve para probar plugins con SQL propio de MySQL. No hay servidor: los datos siguen en
+un fichero SQLite.
+
+- `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim`
+  (erseco/mysql-shim) desde un commit fijado y la deja en
+  `/www/facturascripts/mysql-shim`. Para usar una copia local:
+  `MYSQL_SHIM_DIR=../mysql-shim make bundle`.
+- `php/mysqli.php` define la clase global `mysqli`, que PHP WASM no trae, sobre esa
+  libreria. El prepend de PHP la carga solo en este modo. Recibe la ruta del fichero
+  como host (`FS_DB_HOST`).
+- Cada modo tiene su base de datos: `facturascripts.sqlite` y
+  `facturascripts.mysql.sqlite`. Cambiar de modo arranca un sitio limpio.
+- Los `INSERT` de mas de 32 KB se ejecutan por tandas: analizar entera la semilla de
+  ciudades agotaba los 256 MB de PHP 8.1.
+
+Limites:
+
+- El primer arranque tarda unos 5 segundos mas, casi todo en crear las ciudades y los
+  codigos postales.
+- Los textos se comparan sin distinguir mayusculas (solo ASCII), pero si acentos.
+- `ALTER TABLE ... RENAME COLUMN` falla, asi que un plugin que renombre una columna con
+  `rename` en su XML no se actualiza en este modo.
+- Solo existe la parte de `mysqli` que implementa la libreria: no hay sentencias
+  preparadas (`prepare`) ni las funciones `mysqli_*`.
+
+El resto de diferencias con MySQL estan en el
+[README de la libreria](https://github.com/erseco/mysql-shim/blob/main/README.md#known-differences-from-mysql).
+
 ## Cuando debes actualizar docs
 
 Actualiza la documentacion en la misma PR si tocas:

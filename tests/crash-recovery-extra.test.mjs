@@ -337,6 +337,17 @@ describe("snapshot manager DB read", () => {
 describe("snapshot manager addon directories", () => {
   const pluginDir = "/www/facturascripts/Plugins/Demo";
 
+  it("counts the database of the active mode once against the size limit", async () => {
+    const { manager } = createManager(3);
+    const path = "/persist/mutable/db/facturascripts.mysql.sqlite";
+    const fs = createFs({ [path]: [1, 2, 3, 4] });
+    const result = await manager.hydrate({ _php: fs }, path);
+    assert.equal(result.captured, true);
+    const target = createFs();
+    await manager.restore({ _php: target });
+    assert.deepEqual(bytes(target, path), [1, 2, 3, 4]);
+  });
+
   it("captures tracked addon files and restores them", async () => {
     const { manager, details } = createManager();
     manager.trackAddonDir(pluginDir);

@@ -29,6 +29,11 @@ perl -pi -e "s/\\\$browser = \\\$this->request->header\\('User-Agent'\\);/\\\$br
 # entries: an empty list is the correct offline answer for a readonly core.
 perl -pi -e 's/return (Http::get\(self::(?:BUILDS|PLUGIN_LIST)_URL\)->setTimeout\(10\)->json\(\)) \?\? \[\];/return array_values(array_filter((array) ($1), "is_array"));/' "$FS_STAGE/Core/Internal/Forja.php"
 
+# Experimental ?db=mysql mode: the library that answers MySQL statements on SQLite,
+# and the mysqli class that puts it behind FacturaScripts' MySQL engine.
+"$SCRIPT_DIR/fetch-mysql-shim.sh" "$FS_STAGE/mysql-shim"
+cp "$REPO_DIR/php/mysqli.php" "$FS_STAGE/mysql-shim/mysqli.php"
+
 if [ -f "$FS_STAGE/composer.json" ]; then
   if command -v composer >/dev/null 2>&1; then
     composer install --working-dir="$FS_STAGE" --no-dev --prefer-dist --no-progress --no-interaction --ignore-platform-reqs >&2
