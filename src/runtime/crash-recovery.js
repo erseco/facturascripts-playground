@@ -227,7 +227,7 @@ export function createSnapshotManager({
     return { exceeded, files, totalBytes };
   }
 
-  async function preparePersistCheckpoint(php, rawPhp) {
+  async function preparePersistCheckpoint(php, rawPhp, dbPath) {
     if (typeof php.flushPersistence === "function") {
       try {
         const result = await php.flushPersistence({
@@ -288,7 +288,7 @@ export function createSnapshotManager({
       PERSIST_CHECKPOINT_PATH,
       maxCrashCheckpointBytes,
       {
-        skip: (path) => path === PLAYGROUND_DB_PATH,
+        skip: (path) => path === dbPath,
       },
     );
     if (fallback.exceeded) {
@@ -358,7 +358,11 @@ export function createSnapshotManager({
       const rawPhp = php._php;
       const effectiveDbPath = dbPath || PLAYGROUND_DB_PATH;
 
-      const persistCheckpoint = await preparePersistCheckpoint(php, rawPhp);
+      const persistCheckpoint = await preparePersistCheckpoint(
+        php,
+        rawPhp,
+        effectiveDbPath,
+      );
       if (!persistCheckpoint.ok) {
         return {
           captured: false,

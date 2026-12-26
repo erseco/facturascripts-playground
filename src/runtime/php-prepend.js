@@ -1,4 +1,5 @@
-import { FS_ROOT, PLAYGROUND_DB_PATH } from "./bootstrap-paths.js";
+import { dbPathForMode, resolveDbMode } from "../shared/db-mode.js";
+import { FS_ROOT, MYSQLI_SHIM_PATH } from "./bootstrap-paths.js";
 
 /**
  * PHP `auto_prepend_file` content, executed before every FacturaScripts request.
@@ -6,12 +7,16 @@ import { FS_ROOT, PLAYGROUND_DB_PATH } from "./bootstrap-paths.js";
  * Kept in its own module (only pure path constants imported) so it can be unit
  * tested without pulling in the browser-only bootstrap dependency chain.
  */
-export function buildPhpPrepend() {
+export function buildPhpPrepend(dbMode = null) {
+  const dbPath = dbPathForMode(dbMode);
+  const mysqli = resolveDbMode(dbMode)
+    ? `require_once '${MYSQLI_SHIM_PATH}';\n`
+    : "";
   return `<?php
-if (!file_exists('${PLAYGROUND_DB_PATH}')) {
-    $dir = dirname('${PLAYGROUND_DB_PATH}');
+${mysqli}if (!file_exists('${dbPath}')) {
+    $dir = dirname('${dbPath}');
     if (!is_dir($dir)) { mkdir($dir, 0777, true); }
-    touch('${PLAYGROUND_DB_PATH}');
+    touch('${dbPath}');
 }
 $_SERVER['SERVER_PORT'] = 80;
 if (empty($_SERVER['DOCUMENT_ROOT'])) { $_SERVER['DOCUMENT_ROOT'] = '${FS_ROOT}'; }

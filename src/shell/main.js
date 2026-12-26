@@ -14,6 +14,7 @@ import {
   opcacheUrlParam,
 } from "../shared/config.js";
 import { loadCoreVersions } from "../shared/core-versions.js";
+import { resolveDbMode } from "../shared/db-mode.js";
 import {
   captureException,
   captureMessage,
@@ -104,6 +105,7 @@ const blueprintEditor = initBlueprintEditor(
 let currentRuntimeId;
 let currentCoreVersion = "";
 let currentOpcacheParam = null;
+let currentDbMode = null;
 let supportedCoreVersions = { defaultVersion: "", versions: [] };
 let currentPath = "/";
 // In-shell navigation history for the toolbar Back button. The iframe's own
@@ -278,6 +280,7 @@ async function updateFrame() {
     currentPath,
     currentCoreVersion,
     currentOpcacheParam,
+    currentDbMode,
   );
   instanceId = globalThis.crypto.randomUUID();
   url.searchParams.set("instance", instanceId);
@@ -769,6 +772,9 @@ async function main() {
   // worker decides between this parameter and playground.config.json.
   currentOpcacheParam =
     new URL(window.location.href).searchParams.get("opcache") || null;
+  currentDbMode = resolveDbMode(
+    new URL(window.location.href).searchParams.get("db"),
+  );
   const supportedVersionIds = new Set(
     supportedCoreVersions.versions.map((entry) => entry.version),
   );
@@ -808,6 +814,9 @@ async function main() {
   }
   // One startup line so a copied runtime log always names the deployed build.
   appendLog(`Playground build ${BUILD_VERSION}`);
+  if (currentDbMode) {
+    appendLog("Database mode: mysql (experimental MySQL dialect on SQLite).");
+  }
 
   currentPath = shouldForceCleanBoot
     ? preferredPath

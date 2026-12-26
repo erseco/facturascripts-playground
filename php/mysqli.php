@@ -1,0 +1,126 @@
+<?php
+
+/**
+ * The global mysqli class for PHP WASM, which has no mysqli extension.
+ *
+ * Only loaded with ?db=mysql, from the PHP prepend file. FacturaScripts'
+ * MysqlEngine (and plugins that use the class) then run unmodified: the
+ * statements are answered by mysql-shim on a SQLite file.
+ *
+ * scripts/build-facturascripts-bundle.sh copies this file next to the library,
+ * at /www/facturascripts/mysql-shim/mysqli.php.
+ */
+
+// No strict_types here: like the extension, escape_string() must accept a number.
+
+require_once __DIR__ . '/autoload.php';
+
+define('MYSQLI_STORE_RESULT', 0);
+define('MYSQLI_USE_RESULT', 1);
+define('MYSQLI_ASSOC', 1);
+define('MYSQLI_NUM', 2);
+define('MYSQLI_BOTH', 3);
+
+/**
+ * Every property and method that is not here belongs to the library's
+ * connection, which works like mysqli with exceptions off.
+ *
+ * @mixin \MysqlShim\Mysqli\Connection
+ */
+class mysqli
+{
+    /** Longer INSERT statements are run in batches of about this many bytes. */
+    private const BATCH_BYTES = 32768;
+
+    private \MysqlShim\Mysqli\Connection $connection;
+
+    /**
+     * @param string $hostname Path of the SQLite file: there is no server to name.
+     */
+    public function __construct(
+        string $hostname,
+        string $username = '',
+        string $password = '',
+        string $database = '',
+        int $port = 0
+    ) {
+        $version = '8.4.0';
+        $engine = \MysqlShim\Engine::open($hostname, [
+            'database' => $database,
+            'mysql_version' => 80400,
+            'variables' => ['version' => $version],
+        ]);
+        $this->connection = new \MysqlShim\Mysqli\Connection($engine, $version . '-sqlite');
+    }
+
+    /**
+     * Does nothing: DataBase::exec() opens and commits its own transactions, and
+     * with autocommit off the library would open one for every SELECT as well.
+     */
+    public function autocommit(bool $enable): bool
+    {
+        return true;
+    }
+
+    /**
+     * Seeds such as the cities are one INSERT with thousands of rows. Parsing it
+     * whole takes more memory than PHP has here, so it is run in batches.
+     */
+    public function multi_query(string $sql): bool
+    {
+        if (strlen($sql) > self::BATCH_BYTES) {
+            $statements = array_map(self::batches(...), \MysqlShim\SqlScanner::split($sql));
+            $sql = implode(";\n", array_merge(...$statements));
+        }
+
+        return $this->connection->multi_query($sql);
+    }
+
+    /**
+     * @return list<string> The statement itself unless it is only INSERT … VALUES with rows.
+     */
+    private static function batches(string $sql): array
+    {
+        $string = "'(?:[^'\\\\]|\\\\.|'')*+'";
+        $row = '~\G\s*+(\((?:[^()\'"`#/-]|-(?!-)|' . $string . ')*+\))\s*+(,|$)~s';
+        if (
+            strlen($sql) <= self::BATCH_BYTES
+            || preg_match('~^INSERT\s+INTO\s+[^\s(]+\s*\([^()]*\)\s*VALUES~i', $sql, $head) !== 1
+        ) {
+            return [$sql];
+        }
+
+        $batches = [];
+        $rows = '';
+        $offset = strlen($head[0]);
+        do {
+            if (preg_match($row, $sql, $match, 0, $offset) !== 1) {
+                // An expression, or something after the rows: leave the statement alone.
+                return [$sql];
+            }
+            $offset += strlen($match[0]);
+            $rows .= ($rows === '' ? ' ' : ',') . $match[1];
+            if ($match[2] === '' || strlen($rows) > self::BATCH_BYTES) {
+                $batches[] = $head[0] . $rows;
+                $rows = '';
+            }
+        } while ($match[2] !== '');
+
+        return $batches;
+    }
+
+    public function __get(string $name): mixed
+    {
+        return $this->connection->$name;
+    }
+
+    public function __isset(string $name): bool
+    {
+        return isset($this->connection->$name);
+    }
+
+    public function __call(string $name, array $arguments): mixed
+    {
+        return $this->connection->$name(...$arguments);
+    }
+}

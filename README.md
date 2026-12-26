@@ -111,6 +111,10 @@ Campos relevantes:
 - `admin.username`, `admin.password`, `admin.email`: usuario inicial.
 - `runtimes[]`: runtimes PHP disponibles para la UI.
 
+El parametro `?db=mysql` de la URL (experimental) usa el motor MySQL de FacturaScripts
+en lugar del de SQLite. Ver
+[Dialecto MySQL](docs/development.md#dialecto-mysql-experimental-dbmysql).
+
 ### 2. Configuracion por blueprint
 
 Archivo por defecto: [assets/blueprints/default.blueprint.json](assets/blueprints/default.blueprint.json)

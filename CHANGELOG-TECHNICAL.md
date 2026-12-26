@@ -6,6 +6,33 @@ are the way they are and avoid re-investigating solved problems.
 
 ---
 
+## Experimental MySQL dialect with `?db=mysql`
+
+**Date:** 2026-12-26
+**Context:** Ported from ateeducacion/moodle-playground#473 (ADR-0056) and
+ateeducacion/omeka-s-playground#288 (ADR-0037). The SQLite engine only exists
+in our fork, so plugins with MySQL-only SQL fail on it.
+**Decision:** reuse their `mysql-shim` library, pinned by commit, and leave the
+FacturaScripts core unpatched. `MysqlEngine` only needs the global `mysqli`
+class, which PHP WASM lacks, so `php/mysqli.php` defines it.
+
+- The class is loaded from `auto_prepend_file.php`. Omeka uses php-wasm's
+  preload directory, but this playground replaces the prepend file that reads it.
+- `autocommit(false)` does nothing: `DataBase::exec()` already opens and commits
+  its own transactions, and the library would otherwise load the translator and
+  open a transaction for every `SELECT`.
+- The database mode is part of `manifestVersion`, so a scope reopened in the
+  other mode is reinstalled and its blueprint is seeded again.
+- `INSERT` statements over 32 KB run in batches. Whole, the cities seed took
+  about 190 MB to parse and exceeded the 256 MB limit on PHP 8.1.
+
+**Checked** on native PHP 8.3, both modes: same row counts in the 83 tables, no
+`ALTER` on a second structure check, the same totals for an invoice, and the
+same content in 188 page requests except for the order of accented and
+lower-case names.
+
+---
+
 ## Restaurar los complementos al recargar la misma configuración
 
 El 18 de diciembre de 2026 se reprodujo un 404 al recargar una demo cuyo
