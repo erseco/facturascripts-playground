@@ -62,13 +62,22 @@ describe("database mode", () => {
   });
 
   const noPhp = spawnSync("php", ["-v"]).status !== 0 && "php is not installed";
-  it("splits long INSERT statements without losing rows", {
+  it("runs long scripts in batches that behave like one statement", {
     skip: noPhp,
   }, () => {
-    const script = fileURLToPath(
-      new URL("./verify-mysqli-batches.php", import.meta.url),
-    );
-    assert.equal(execFileSync("php", [script], { encoding: "utf8" }), "ok");
+    const path = (file) => fileURLToPath(new URL(file, import.meta.url));
+    const library = mkdtempSync(join(tmpdir(), "mysql-shim-"));
+    try {
+      execFileSync("sh", [path("../scripts/fetch-mysql-shim.sh"), library]);
+      assert.equal(
+        execFileSync("php", [path("./verify-mysqli-batches.php"), library], {
+          encoding: "utf8",
+        }),
+        "ok",
+      );
+    } finally {
+      rmSync(library, { recursive: true, force: true });
+    }
   });
 
   it("refuses to build from a MYSQL_SHIM_DIR that is not the library", () => {

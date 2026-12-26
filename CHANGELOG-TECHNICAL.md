@@ -25,6 +25,8 @@ class, which PHP WASM lacks, so `php/mysqli.php` defines it.
   other mode is reinstalled and its blueprint is seeded again.
 - `INSERT` statements over 32 KB run in batches. Whole, the cities seed took
   about 190 MB to parse and exceeded the 256 MB limit on PHP 8.1.
+  The batches share a savepoint, or a transaction when none is open, so a
+  failed statement inserts no rows, as in MySQL.
 
 **Checked** on native PHP 8.3, both modes: same row counts in the 83 tables, no
 `ALTER` on a second structure check, the same totals for an invoice, and the

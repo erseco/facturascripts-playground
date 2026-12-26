@@ -11,7 +11,7 @@
  * at /www/facturascripts/mysql-shim/mysqli.php.
  */
 
-// No strict_types here: like the extension, escape_string() must accept a number.
+// No strict_types here: like the extension, escape_string() accepts a number.
 
 require_once __DIR__ . '/autoload.php';
 
@@ -33,6 +33,9 @@ class mysqli
     private const BATCH_BYTES = 32768;
 
     private \MysqlShim\Mysqli\Connection $connection;
+
+    /** @var list<list<string>> The batches of each statement of a long script that has not run yet. */
+    private array $pending = [];
 
     /**
      * @param string $hostname Path of the SQLite file: there is no server to name.
@@ -68,24 +71,79 @@ class mysqli
      */
     public function multi_query(string $sql): bool
     {
-        if (strlen($sql) > self::BATCH_BYTES) {
-            $statements = array_map(self::batches(...), \MysqlShim\SqlScanner::split($sql));
-            $sql = implode(";\n", array_merge(...$statements));
+        $this->pending = strlen($sql) > self::BATCH_BYTES
+            ? array_map(self::batches(...), \MysqlShim\SqlScanner::split($sql))
+            : [];
+
+        return $this->pending === [] ? $this->connection->multi_query($sql) : $this->next_result();
+    }
+
+    public function more_results(): bool
+    {
+        return $this->pending !== [] || $this->connection->more_results();
+    }
+
+    public function next_result(): bool
+    {
+        if ($this->pending === []) {
+            return $this->connection->next_result();
+        }
+        $batches = array_shift($this->pending);
+        $done = count($batches) === 1 ? $this->connection->multi_query($batches[0]) : $this->runBatches($batches);
+        if (!$done) {
+            // Like the server, give up on the statements after the one that failed.
+            $this->pending = [];
         }
 
-        return $this->connection->multi_query($sql);
+        return $done;
     }
 
     /**
-     * @return list<string> The statement itself unless it is only INSERT … VALUES with rows.
+     * The batches are one statement for the caller: all of its rows go in, or none.
+     *
+     * @param non-empty-list<string> $batches
+     */
+    private function runBatches(array $batches): bool
+    {
+        $db = $this->connection;
+        [$start, $undo, $end] = $db->engine()->inTransaction()
+            ? ['SAVEPOINT playground_batch', 'ROLLBACK TO SAVEPOINT playground_batch', 'RELEASE SAVEPOINT playground_batch']
+            : ['START TRANSACTION', 'ROLLBACK', 'COMMIT'];
+        $rows = $id = 0;
+        $db->query($start);
+        foreach ($batches as $batch) {
+            if ($db->query($batch) === false) {
+                $failure = [$db->error, $db->errno, $db->sqlstate];
+                $db->query($undo);
+                [$db->error, $db->errno, $db->sqlstate] = $failure;
+                $db->affected_rows = -1;
+
+                return false;
+            }
+            $rows += $db->affected_rows;
+            $id = $id ?: $db->insert_id;
+        }
+        if ($db->query($end) === false) {
+            return false;
+        }
+        // ponytail: SELECT LAST_INSERT_ID() still answers for the last batch.
+        $db->affected_rows = $rows;
+        $db->insert_id = $id;
+
+        return true;
+    }
+
+    /**
+     * @return non-empty-list<string> The statement itself unless it is INSERT … VALUES with
+     *                                plain rows and, after them, at most ON DUPLICATE KEY UPDATE.
      */
     private static function batches(string $sql): array
     {
         $string = "'(?:[^'\\\\]|\\\\.|'')*+'";
-        $row = '~\G\s*+(\((?:[^()\'"`#/-]|-(?!-)|' . $string . ')*+\))\s*+(,|$)~s';
+        $row = '~\G\s*+(\((?:[^()\'"`#/-]|-(?!-)|' . $string . ')*+\))\s*+(,|$|(?=ON\s+DUPLICATE\s+KEY\s+UPDATE\s))~si';
         if (
             strlen($sql) <= self::BATCH_BYTES
-            || preg_match('~^INSERT\s+INTO\s+[^\s(]+\s*\([^()]*\)\s*VALUES~i', $sql, $head) !== 1
+            || preg_match('~^INSERT\s+(?:IGNORE\s+)?INTO\s+[^\s(]+\s*(?:\([^()]*\)\s*)?VALUES~i', $sql, $head) !== 1
         ) {
             return [$sql];
         }
@@ -95,7 +153,7 @@ class mysqli
         $offset = strlen($head[0]);
         do {
             if (preg_match($row, $sql, $match, 0, $offset) !== 1) {
-                // An expression, or something after the rows: leave the statement alone.
+                // An expression, or something else after the rows: leave the statement alone.
                 return [$sql];
             }
             $offset += strlen($match[0]);
@@ -105,8 +163,20 @@ class mysqli
                 $rows = '';
             }
         } while ($match[2] !== '');
+        $upsert = substr($sql, $offset);
 
-        return $batches;
+        return $upsert === '' ? $batches : array_map(static fn (string $batch): string => "$batch $upsert", $batches);
+    }
+
+    /** Null and numbers are accepted, as the extension does. */
+    public function escape_string(?string $string): string
+    {
+        return $this->connection->real_escape_string((string) $string);
+    }
+
+    public function real_escape_string(?string $string): string
+    {
+        return $this->escape_string($string);
     }
 
     public function __get(string $name): mixed
