@@ -80,7 +80,7 @@ En cada arranque, el runtime:
 1. Carga el manifiesto de `assets/manifests/latest.json`.
 2. Monta el core readonly de FacturaScripts desde `assets/facturascripts/`.
 3. Crea directorios mutables bajo `/persist` y `/www/facturascripts`.
-4. Genera `config.php` y `php.ini` para SQLite, locale y timezone.
+4. Genera `config.php` y `php.ini` para la base de datos, locale y timezone.
 5. Ejecuta el deploy interno de FacturaScripts para compilar vistas y assets.
 6. En el primer arranque, dispara la inicializacion y crea el usuario admin.
 7. Si `autologin` esta activado, inyecta las cookies de sesion automaticamente.
@@ -111,9 +111,8 @@ Campos relevantes:
 - `admin.username`, `admin.password`, `admin.email`: usuario inicial.
 - `runtimes[]`: runtimes PHP disponibles para la UI.
 
-El parametro `?db=mysql` de la URL (experimental) usa el motor MySQL de FacturaScripts
-en lugar del de SQLite. Ver
-[Dialecto MySQL](docs/development.md#dialecto-mysql-experimental-dbmysql).
+FacturaScripts usa su motor MySQL sobre un fichero SQLite. Ver
+[Base de datos](docs/development.md#base-de-datos).
 
 ### 2. Configuracion por blueprint
 
@@ -218,14 +217,14 @@ Referencia completa: [docs/blueprint-json.md](docs/blueprint-json.md)
 
 El bundle readonly se construye con [scripts/build-facturascripts-bundle.sh](scripts/build-facturascripts-bundle.sh).
 
-Por defecto usa:
+Usa el FacturaScripts oficial, segun `FS_CHANNEL`:
 
-- repo fuente: `https://github.com/erseco/facturascripts.git`
-- rama: `feature/add-sqlite-support`
+- `stable` (por defecto): el ZIP de la ultima version estable
+- `dev`: la rama `master` de `NeoRazorX/facturascripts`
 
 Durante el build:
 
-- se clona o actualiza el codigo fuente
+- se descarga el codigo fuente
 - se eliminan directorios no necesarios para el navegador
 - se parchean algunas comprobaciones de extensiones no disponibles en WASM
 - se ejecuta `composer install`

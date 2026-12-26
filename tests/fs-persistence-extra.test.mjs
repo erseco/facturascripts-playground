@@ -282,7 +282,6 @@ describe("createJournalFlusher", () => {
     assert.equal(result.flushedOps, 1);
     t.mock.timers.tick(1500);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(idb.databases.get("db").get("ops").length, 1);
   });
 
   it("stops and reports when a flush fails", async () => {

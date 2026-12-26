@@ -113,19 +113,17 @@ ejecuta dentro — se muestran por separado.
 
 El bundle readonly se genera con `scripts/build-facturascripts-bundle.sh`.
 
-El workflow de Pages resuelve dos canales: la versión `stable` desde
-`facturascripts.com` y la de desarrollo leyendo `Core/Kernel.php` de la rama de
-trabajo del fork. Publica un manifiesto por versión junto a
-`assets/manifests/versions.json`. Si ambas versiones coincidieran, el workflow
-aborta con un mensaje explícito en vez de publicar, porque los manifiestos se
-nombran por versión y colisionarían.
+El workflow de Pages publica dos canales oficiales: `stable`, desde el ZIP de
+`facturascripts.com`, y `dev`, desde la rama `master` de `NeoRazorX/facturascripts`.
+Publica un manifiesto por versión junto a `assets/manifests/versions.json`. Los
+manifiestos se nombran por versión, así que si ambos canales tienen la misma solo se
+publica `stable`.
 
 Variables de entorno soportadas:
 
-- `FS_REF`: repositorio fuente de FacturaScripts
-- `FS_REF_BRANCH`: rama a usar
-- `FS_CHANNEL`: canal a construir, `stable` o `dev`. Si se define, elige la rama y tiene
-  prioridad sobre `FS_REF_BRANCH`. Sin definir, se usa `FS_REF_BRANCH`.
+- `FS_CHANNEL`: canal a construir, `stable` (por defecto, el ZIP oficial) o `dev` (`master`)
+- `FS_REF`: otro repositorio git de FacturaScripts. Tiene prioridad sobre `FS_CHANNEL`
+- `FS_REF_BRANCH`: rama a usar de `FS_REF` o de `dev` (por defecto, `master`)
 - `WORK_DIR`: directorio temporal del build
 - `DIST_DIR`: salida del bundle
 - `MANIFEST_DIR`: salida del manifiesto
@@ -236,32 +234,28 @@ Origen: Moodle Playground
 [ADR-0038](https://github.com/ateeducacion/moodle-playground/blob/main/docs/architecture/adr/ADR-0038-opcache-file-cache-timestamp-validation.md)
 y [ADR-0039](https://github.com/ateeducacion/moodle-playground/blob/main/docs/architecture/adr/ADR-0039-experimental-opcache-via-sapi-name.md).
 
-## Dialecto MySQL experimental (`?db=mysql`)
+## Base de datos
 
-Sin el parametro, FacturaScripts usa el motor SQLite del fork. Con `?db=mysql` usa su
-motor MySQL sin modificar (`MysqlEngine`), que es el que tienen las instalaciones reales.
-Sirve para probar plugins con SQL propio de MySQL. No hay servidor: los datos siguen en
-un fichero SQLite.
+FacturaScripts usa su motor MySQL sin modificar (`MysqlEngine`), el mismo que las
+instalaciones reales. No hay servidor: los datos estan en un fichero SQLite,
+`/persist/mutable/db/facturascripts.mysql.sqlite`. Los enlaces antiguos con `?db=mysql` siguen
+funcionando: el parametro ya no hace nada.
 
 - `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim`
   (erseco/mysql-shim) desde un commit fijado y la deja en
   `/www/facturascripts/mysql-shim`. Para usar una copia local:
   `MYSQL_SHIM_DIR=../mysql-shim make bundle`.
 - `php/mysqli.php` define la clase global `mysqli`, que PHP WASM no trae, sobre esa
-  libreria. El prepend de PHP la carga solo en este modo. Recibe la ruta del fichero
+  libreria. El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
   como host (`FS_DB_HOST`).
-- Cada modo tiene su base de datos: `facturascripts.sqlite` y
-  `facturascripts.mysql.sqlite`. Cambiar de modo arranca un sitio limpio.
 - Los `INSERT` de mas de 32 KB se ejecutan por tandas: analizar entera la semilla de
   ciudades agotaba los 256 MB de PHP 8.1.
 
 Limites:
 
-- El primer arranque tarda unos 5 segundos mas, casi todo en crear las ciudades y los
-  codigos postales.
 - Los textos se comparan sin distinguir mayusculas (solo ASCII), pero si acentos.
 - `ALTER TABLE ... RENAME COLUMN` falla, asi que un plugin que renombre una columna con
-  `rename` en su XML no se actualiza en este modo.
+  `rename` en su XML no se actualiza.
 - Solo existe la parte de `mysqli` que implementa la libreria: no hay sentencias
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
@@ -278,45 +272,3 @@ Actualiza la documentacion en la misma PR si tocas:
 - el modelo de almacenamiento o manifiesto
 - el proceso de build del bundle
 - la navegacion de la shell o el routing del service worker
-
-## Canales SQLite
-
-El soporte SQLite todavia no esta en FacturaScripts upstream (PR
-[#1908](https://github.com/NeoRazorX/facturascripts/pull/1908), abierta desde marzo de 2026
-sin respuesta), asi que el playground construye desde dos ramas del fork
-`erseco/facturascripts`:
-
-| Canal | Rama | Como se mantiene |
-| --- | --- | --- |
-| `dev` | `feature/add-sqlite-support` | A mano. Es la rama de la PR. |
-| `stable` | `feature/add-sqlite-support-stable` | Generada, se reescribe con force-push. |
-
-La rama stable se genera con:
-
-    make sqlite-branch
-
-Es la release oficial del canal stable importada como commit, mas el delta SQLite aplicado
-con `git cherry-pick`. El merge a 3 bandas es deliberado: `patch` falla ante la deriva de
-contexto entre master y una release antigua, y `patch --fuzz` es peor, porque no falla sino
-que acierta mal y deja el build en verde con el codigo descolocado.
-
-El delta es `origin/master...feature/add-sqlite-support` restringido a `Core/`, menos una
-denylist declarada en el script. La denylist existe para dejar fuera lo que no es "habilitar
-SQLite" sino arreglos a codigo de master que la release todavia no incluye: esos conflictuan
-siempre, porque parchean codigo que no esta.
-
-El commit generado lleva tres trailers -- `Release:`, `Delta-Id:` y `Generator-Id:` -- y la
-rama solo se regenera si alguno cambia. `Generator-Id` es el hash del propio script: sin el,
-un cambio en la logica de generacion no llegaria nunca a desplegarse.
-
-El workflow `.github/workflows/sqlite-branches.yml` publica la rama generada con el secreto
-`FORK_PUSH_TOKEN`, que necesita permiso de escritura de contenidos sobre
-`erseco/facturascripts`. Sin ese secreto la generacion automatica no puede publicar y el
-workflow aborta antes del push.
-
-Si el merge conflictua, el workflow falla y hay que resolverlo a mano.
-
-**Limitacion conocida:** los manifests se nombran por version, asi que si la version del
-canal stable llegara a coincidir con la de la rama dev, ambos colisionarian. El workflow lo
-detecta y aborta con un mensaje explicito. El arreglo de fondo es indexar los manifests por
-canal, pendiente.

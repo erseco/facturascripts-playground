@@ -29,8 +29,8 @@ perl -pi -e "s/\\\$browser = \\\$this->request->header\\('User-Agent'\\);/\\\$br
 # entries: an empty list is the correct offline answer for a readonly core.
 perl -pi -e 's/return (Http::get\(self::(?:BUILDS|PLUGIN_LIST)_URL\)->setTimeout\(10\)->json\(\)) \?\? \[\];/return array_values(array_filter((array) ($1), "is_array"));/' "$FS_STAGE/Core/Internal/Forja.php"
 
-# Experimental ?db=mysql mode: the library that answers MySQL statements on SQLite,
-# and the mysqli class that puts it behind FacturaScripts' MySQL engine.
+# The library that answers MySQL statements on SQLite, and the mysqli class that
+# puts it behind FacturaScripts' MySQL engine.
 "$SCRIPT_DIR/fetch-mysql-shim.sh" "$FS_STAGE/mysql-shim"
 cp "$REPO_DIR/php/mysqli.php" "$FS_STAGE/mysql-shim/mysqli.php"
 
@@ -92,15 +92,17 @@ if [ -n "$SYMLINKS" ]; then
   exit 1
 fi
 
+RELEASE=$(php -r 'preg_match("/function version\(\).*?return\s+([\d.]+)/s", file_get_contents("'"$FS_STAGE"'/Core/Kernel.php"), $m); echo $m[1] ?? "unknown";')
 if [ -d "$SOURCE_DIR/.git" ]; then
   SOURCE_COMMIT=$(git -C "$SOURCE_DIR" rev-parse HEAD)
-  SOURCE_REPOSITORY=${FS_REF:-https://github.com/erseco/facturascripts.git}
+  SOURCE_REPOSITORY=$(git -C "$SOURCE_DIR" remote get-url origin)
   SOURCE_BRANCH=$(git -C "$SOURCE_DIR" rev-parse --abbrev-ref HEAD)
 else
-  echo "Se esperaba un clon de git en $SOURCE_DIR" >&2
-  exit 1
+  # El ZIP oficial no lleva commit: lo identifica su version.
+  SOURCE_COMMIT=$RELEASE
+  SOURCE_REPOSITORY="https://facturascripts.com/DownloadBuild/1/$RELEASE"
+  SOURCE_BRANCH=stable
 fi
-RELEASE=$(php -r 'preg_match("/function version\(\).*?return\s+([\d.]+)/s", file_get_contents("'"$FS_STAGE"'/Core/Kernel.php"), $m); echo $m[1] ?? "unknown";')
 SAFE_RELEASE=$(printf '%s' "$RELEASE" | sed 's/[^A-Za-z0-9._-]/_/g')
 BUNDLE_FILE="facturascripts-core-${SAFE_RELEASE}.tar.zst"
 BUNDLE_PATH="$DIST_DIR/$BUNDLE_FILE"

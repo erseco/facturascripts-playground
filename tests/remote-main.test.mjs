@@ -269,7 +269,6 @@ describe("remote host boot", () => {
     assert.ok(worker.url.pathname.endsWith("/dist/php-worker.bundle.js"));
     assert.equal(worker.url.searchParams.get("instance"), "i1");
     assert.equal(worker.url.searchParams.get("opcache"), null);
-    assert.equal(worker.url.searchParams.has("db"), false);
     assert.deepEqual(worker.options, { type: "module" });
     assert.deepEqual(worker.posted[0], {
       kind: "configure-blueprint",
@@ -279,7 +278,6 @@ describe("remote host boot", () => {
         instanceId: "i1",
         coreVersion: "2025.1",
         opcacheParam: null,
-        dbMode: null,
       },
       blueprint: null,
       clean: false,
@@ -317,7 +315,7 @@ describe("remote host boot", () => {
   it("reuses a controlling worker and honours clean, opcache and the stored blueprint", async () => {
     const blueprint = { steps: [{ step: "login" }] };
     await boot({
-      query: "scope=s1&runtime=missing&clean=1&opcache=0&db=mysql&instance=i1",
+      query: "scope=s1&runtime=missing&clean=1&opcache=0&instance=i1",
       serviceWorker: "controlled",
       blueprint,
     });
@@ -333,8 +331,6 @@ describe("remote host boot", () => {
     ]);
     const [worker] = env.workers;
     assert.equal(worker.url.searchParams.get("opcache"), "0");
-    assert.equal(worker.url.searchParams.get("db"), "mysql");
-    assert.equal(worker.posted[0].runtimeParams.dbMode, "mysql");
     assert.equal(worker.url.searchParams.get("runtime"), "php84");
     assert.equal(worker.url.searchParams.get("core"), "");
     assert.deepEqual(worker.posted[0].blueprint, blueprint);

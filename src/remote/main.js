@@ -1,7 +1,6 @@
 import { BUILD_VERSION } from "../generated/build-version.js";
 import { loadActiveBlueprint } from "../shared/blueprint.js";
 import { getDefaultRuntime, loadPlaygroundConfig } from "../shared/config.js";
-import { resolveDbMode } from "../shared/db-mode.js";
 import { buildScopedSitePath } from "../shared/paths.js";
 import { createShellChannel } from "../shared/protocol.js";
 import { acquireScopeOwnership } from "../shared/scope-ownership.js";
@@ -272,7 +271,6 @@ async function bootstrapRemote() {
   const requestedPath = url.searchParams.get("path") || "/";
   forceCleanBoot = url.searchParams.get("clean") === "1";
   const opcacheParam = url.searchParams.get("opcache") || null;
-  const dbMode = resolveDbMode(url.searchParams.get("db"));
   _activeScopeId = scopeId;
   _activeRuntimeId = requestedRuntimeId;
   activePath = requestedPath;
@@ -327,9 +325,6 @@ async function bootstrapRemote() {
     if (opcacheParam) {
       workerUrl.searchParams.set("opcache", opcacheParam);
     }
-    if (dbMode) {
-      workerUrl.searchParams.set("db", dbMode);
-    }
     phpWorker = new Worker(workerUrl, { type: "module" });
     phpWorker.addEventListener("messageerror", () => {
       const detail = "php-worker posted a malformed message.";
@@ -353,7 +348,6 @@ async function bootstrapRemote() {
         instanceId,
         coreVersion,
         opcacheParam,
-        dbMode,
       },
       blueprint,
       clean: forceCleanBoot,

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { after, before, describe, it } from "node:test";
-import { MYSQL_DB_PATH } from "../src/shared/db-mode.js";
+import { PLAYGROUND_DB_PATH } from "../src/runtime/bootstrap-paths.js";
 
 const bootstrapPathsUrl = new URL(
   "../src/runtime/bootstrap-paths.js",
@@ -65,7 +65,7 @@ const h = {
 };
 
 function createRawPhp() {
-  const files = new Map([[MYSQL_DB_PATH, new Uint8Array([1, 2, 3])]]);
+  const files = new Map([[PLAYGROUND_DB_PATH, new Uint8Array([1, 2, 3])]]);
   return {
     files,
     readFileAsBuffer(path) {
@@ -259,7 +259,6 @@ describe("php-worker request pipeline", () => {
         instanceId: "i1",
         coreVersion: "2025.5",
         opcacheParam: "0",
-        dbMode: "mysql",
       },
       blueprint: { landingPage: "/bp-landing" },
       clean: true,
@@ -311,7 +310,6 @@ describe("php-worker request pipeline", () => {
     const [boot] = bootstraps;
     assert.equal(boot.php, php);
     assert.equal(boot.clean, true);
-    assert.equal(boot.dbMode, "mysql");
     assert.equal(boot.coreVersion, "2025.5");
     assert.equal(boot.runtimeId, "php84");
     assert.deepEqual(boot.blueprint, { landingPage: "/bp-landing" });
@@ -555,7 +553,7 @@ describe("php-worker request pipeline", () => {
     assert.equal(fresh.options.appBaseUrl, "https://app.test/base/");
     assert.equal(fresh.options.coreIdentity, "2025.6");
     assert.deepEqual(
-      fresh._php.files.get(MYSQL_DB_PATH),
+      fresh._php.files.get(PLAYGROUND_DB_PATH),
       new Uint8Array([1, 2, 3]),
       "the crashed DB snapshot is restored onto the new runtime",
     );

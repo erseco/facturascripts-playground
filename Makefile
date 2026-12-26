@@ -1,11 +1,9 @@
 PORT ?= 8085
-FS_REF ?= https://github.com/erseco/facturascripts.git
-FS_REF_BRANCH ?= feature/add-sqlite-support
 
-.PHONY: help up deps build-version prepare bundle serve test coverage test-mutation test-e2e lint format clean reset sqlite-branch
+.PHONY: help up deps build-version prepare bundle serve test coverage test-mutation test-e2e lint format clean reset
 
 help:
-	@printf '%s\n' 'FacturaScripts Playground Make targets:' '' '  make deps      Install npm dependencies' '  make prepare   Sync browser deps and prepare runtime assets' '  make bundle    Build the readonly FacturaScripts bundle' '  make serve     Start the local dev server' '  make up        Run bundle + serve' '  make test      Run unit tests' '  make coverage  Run unit tests with lcov coverage' '  make test-mutation Run incremental StrykerJS mutation tests (slow)' '  make test-e2e  Run Playwright browser tests' '  make lint      Run Biome linter' '  make format    Auto-fix lint and formatting issues' '  make clean     Remove generated caches and bundle artifacts' '  make reset     Alias of clean plus cache reset' '' 'Common overrides:' '  PORT=9090 make serve' '  FS_REF=<repo> FS_REF_BRANCH=<branch> make bundle'
+	@printf '%s\n' 'FacturaScripts Playground Make targets:' '' '  make deps      Install npm dependencies' '  make prepare   Sync browser deps and prepare runtime assets' '  make bundle    Build the readonly FacturaScripts bundle' '  make serve     Start the local dev server' '  make up        Run bundle + serve' '  make test      Run unit tests' '  make coverage  Run unit tests with lcov coverage' '  make test-mutation Run incremental StrykerJS mutation tests (slow)' '  make test-e2e  Run Playwright browser tests' '  make lint      Run Biome linter' '  make format    Auto-fix lint and formatting issues' '  make clean     Remove generated caches and bundle artifacts' '  make reset     Alias of clean plus cache reset' '' 'Common overrides:' '  PORT=9090 make serve' '  FS_CHANNEL=dev make bundle' '  FS_REF=<repo> FS_REF_BRANCH=<branch> make bundle'
 
 deps:
 	npm install
@@ -21,10 +19,7 @@ prepare: deps build-version
 	npm run prepare-runtime
 
 bundle: prepare
-	FS_REF=$(FS_REF) FS_REF_BRANCH=$(FS_REF_BRANCH) npm run bundle
-
-sqlite-branch:
-	FS_REF=$(FS_REF) FS_REF_BRANCH=$(FS_REF_BRANCH) sh scripts/build-sqlite-branch.sh
+	npm run bundle
 
 # src/generated/build-version.js is generated and git-ignored; several tests
 # (and the modules they import) expect it to exist.

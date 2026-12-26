@@ -47,36 +47,25 @@ jobs:
 
           stable=$(scripts/detect-official-versions.sh stable)
           dev=$(curl --fail --silent --show-error --location --retry 3 \
-            'https://raw.githubusercontent.com/erseco/facturascripts/feature/add-sqlite-support/Core/Kernel.php' \
+            'https://raw.githubusercontent.com/NeoRazorX/facturascripts/master/Core/Kernel.php' \
             | sed -nE '/function version\(\)/,/return/ s/.*return[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' | head -1)
           case "$dev" in
             [0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9].*) ;;
             *) echo "Version dev con formato inesperado: '$dev'" >&2; exit 1 ;;
           esac
 
-          # Huella de la fuente. Sin ella, el indice solo lleva numeros de
-          # version, asi que un arreglo de SQLite que no toca Kernel.php::version()
-          # regenera la rama stable pero produce un indice identico al desplegado
-          # y la puerta `changed` de mas abajo cancelaria el deploy en verde.
-          stable_sha=$(git ls-remote https://github.com/erseco/facturascripts.git \
-            refs/heads/feature/add-sqlite-support-stable | cut -f1)
-          dev_sha=$(git ls-remote https://github.com/erseco/facturascripts.git \
-            refs/heads/feature/add-sqlite-support | cut -f1)
-          [ -n "$stable_sha" ] && [ -n "$dev_sha" ] || {
-            echo "No se pudieron resolver los tips de las ramas del fork" >&2; exit 1; }
+          # Sin el commit, un cambio en master que no toca la version daria un indice
+          # igual al desplegado y la puerta `changed` de mas abajo lo omitiria.
+          dev_sha=$(git ls-remote https://github.com/NeoRazorX/facturascripts.git \
+            refs/heads/master | cut -f1)
+          [ -n "$dev_sha" ] || { echo "No se pudo resolver el commit de master" >&2; exit 1; }
 
-          if [ "$stable" = "$dev" ]; then
-            echo "La version del canal stable ($stable) coincide con la de la rama dev." >&2
-            echo "Los manifests y artefactos se nombran por version, asi que ambos canales" >&2
-            echo "colisionarian. Hay que indexar por canal antes de poder desplegar esto." >&2
-            exit 1
-          fi
-
+          # Los manifests se nombran por version. Justo despues de una release, master
+          # puede tener la misma que stable: entonces solo se publica stable.
           matrix=$(jq -nc --arg s "$stable" --arg d "$dev" \
-            '{include: [{channel: "stable", version: $s}, {channel: "dev", version: $d}]}')
-          index=$(jq -nc --arg s "$stable" --arg d "$dev" \
-            --arg ssha "$stable_sha" --arg dsha "$dev_sha" \
-            '{schemaVersion: 1, default: $s, versions: [{version: $s, channels: ["stable"], label: ($s + " (Estable)"), sourceCommit: $ssha}, {version: $d, channels: ["dev"], label: ($d + " (Desarrollo)"), sourceCommit: $dsha}]}')
+            '{include: ([{channel: "stable", version: $s}] + (if $s == $d then [] else [{channel: "dev", version: $d}] end))}')
+          index=$(jq -nc --arg s "$stable" --arg d "$dev" --arg dsha "$dev_sha" \
+            '{schemaVersion: 1, default: $s, versions: ([{version: $s, channels: ["stable"], label: ($s + " (Estable)")}] + (if $s == $d then [] else [{version: $d, channels: ["dev"], label: ($d + " (Desarrollo)"), sourceCommit: $dsha}] end))}')
 
           changed=true
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
@@ -130,7 +119,7 @@ jobs:
           UPDATE_CONFIG: "false"
         run: npm run bundle
 
-      - name: Verify SQLite bundle inputs
+      - name: Verify bundle inputs
         run: |
           test -f "assets/manifests/${{ matrix.version }}.json"
           jq . "assets/manifests/${{ matrix.version }}.json"
@@ -138,14 +127,14 @@ jobs:
             '.release == $version and .bundle.format == "tar.zst" and .bundle.fileCount > 0' \
             "assets/manifests/${{ matrix.version }}.json"
           # El manifiesto describe el bundle, no su contenido: sin esto se
-          # desplegaria un core sin SQLite sin una queja. Vale para los dos
+          # desplegaria un core sin la libreria MySQL sin una queja. Vale para los dos
           # canales, porque este step corre una vez por entrada de la matriz.
           # El listado se materializa en un fichero: `tar | grep -q` mata a tar
           # con SIGPIPE en el primer match y el step fallaria con el bundle bien.
           tar --use-compress-program=unzstd -tf \
             assets/facturascripts/facturascripts-core-*.tar.zst > bundle-list.txt
-          grep -q 'Core/Base/DataBase/SqliteEngine.php' bundle-list.txt
-          grep -q 'Core/Base/DataBase/SqliteQueries.php' bundle-list.txt
+          grep -q 'Core/Base/DataBase/MysqlEngine.php' bundle-list.txt
+          grep -q 'mysql-shim/mysqli.php' bundle-list.txt
           rm -f bundle-list.txt
 
       - uses: actions/upload-artifact@v7
