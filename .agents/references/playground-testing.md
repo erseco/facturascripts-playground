@@ -9,8 +9,7 @@ This reference stays outside remotely installed skill directories.
   They import source directly with node:test and node:assert/strict.
 - Use blueprint.test.mjs for grouped settings, plugins, seed normalization, and
   fingerprint behavior; wizard-script.test.mjs protects deploy/default ordering.
-- bootstrap-prepend.test.mjs protects Forja cache preparation. Persistence tests
-  cover PHP-version plus bundle-hash OPcache isolation. Preserve those contracts.
+- bootstrap-prepend.test.mjs protects Forja cache preparation. Preserve that contract.
 
 ## Mutation testing
 
