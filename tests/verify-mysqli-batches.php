@@ -57,7 +57,7 @@ foreach ([false, true] as $inTransaction) {
         $db->query("INSERT INTO t VALUES (9000,'mine',1)");
     }
     same(false, run($db, "INSERT INTO t VALUES $all,(1,'repeated',1)"), 'repeated key');
-    same(1062, $db->errno, 'errno');
+    same(1062, $db->errno, "errno of '{$db->error}'");
     same($inTransaction, $db->engine()->inTransaction(), 'transaction');
     same((int) $inTransaction, $count(), 'rows after a failure');
     if ($inTransaction) {

@@ -69,12 +69,10 @@ describe("database mode", () => {
     const library = mkdtempSync(join(tmpdir(), "mysql-shim-"));
     try {
       execFileSync("sh", [path("../scripts/fetch-mysql-shim.sh"), library]);
-      assert.equal(
-        execFileSync("php", [path("./verify-mysqli-batches.php"), library], {
-          encoding: "utf8",
-        }),
-        "ok",
-      );
+      // Xdebug, which CI has, stops the library's parser: it nests too deep.
+      const args = ["-d", "xdebug.mode=off"];
+      args.push(path("./verify-mysqli-batches.php"), library);
+      assert.equal(execFileSync("php", args, { encoding: "utf8" }), "ok");
     } finally {
       rmSync(library, { recursive: true, force: true });
     }
