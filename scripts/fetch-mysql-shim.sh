@@ -13,8 +13,8 @@
 set -eu
 
 # Full id of a commit on that repository's main branch.
-# v0.1.0
-MYSQL_SHIM_REF="88a8a60b809043b2728b8a35ce290309f7433db2"
+# v0.1.1
+MYSQL_SHIM_REF="17a21589f38cbb1e24b4222bf428e2113c874eb8"
 
 TARGET=${1:?Usage: $0 <target directory>}
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
