@@ -109,12 +109,16 @@ class mysqli
         [$start, $undo, $end] = $db->engine()->inTransaction()
             ? ['SAVEPOINT playground_batch', 'ROLLBACK TO SAVEPOINT playground_batch', 'RELEASE SAVEPOINT playground_batch']
             : ['START TRANSACTION', 'ROLLBACK', 'COMMIT'];
-        $rows = $id = 0;
+        $lastId = static fn (string $set = ''): int => (int) $db->query("SELECT LAST_INSERT_ID($set) AS id")->fetch_assoc()['id'];
+        $previous = $lastId();
+        $lastId('0');
+        $rows = $id = $generated = 0;
         $db->query($start);
         foreach ($batches as $batch) {
             if ($db->query($batch) === false) {
                 $failure = [$db->error, $db->errno, $db->sqlstate];
                 $db->query($undo);
+                $lastId((string) $previous);
                 [$db->error, $db->errno, $db->sqlstate] = $failure;
                 $db->affected_rows = -1;
 
@@ -122,11 +126,13 @@ class mysqli
             }
             $rows += $db->affected_rows;
             $id = $id ?: $db->insert_id;
+            $generated = $generated ?: $lastId();
         }
+        // The first generated id, or the one there was when the rows bring their own.
+        $lastId((string) ($generated ?: $previous));
         if ($db->query($end) === false) {
             return false;
         }
-        // ponytail: SELECT LAST_INSERT_ID() still answers for the last batch.
         $db->affected_rows = $rows;
         $db->insert_id = $id;
 

@@ -12,8 +12,8 @@ are the way they are and avoid re-investigating solved problems.
 **Context:** Ported from ateeducacion/moodle-playground#473 (ADR-0056) and
 ateeducacion/omeka-s-playground#288 (ADR-0037). The SQLite engine only exists
 in our fork, so plugins with MySQL-only SQL fail on it.
-**Decision:** reuse their `mysql-shim` library, pinned by commit, and leave the
-FacturaScripts core unpatched. `MysqlEngine` only needs the global `mysqli`
+**Decision:** reuse their `mysql-shim` library, now in erseco/mysql-shim and pinned
+by commit, and leave the FacturaScripts core unpatched. `MysqlEngine` only needs the global `mysqli`
 class, which PHP WASM lacks, so `php/mysqli.php` defines it.
 
 - The class is loaded from `auto_prepend_file.php`. Omeka uses php-wasm's

@@ -92,7 +92,7 @@ describe("database mode", () => {
             env: { ...process.env, MYSQL_SHIM_DIR: dir },
             stdio: "pipe",
           }),
-        /is not a php\/mysql-shim checkout/u,
+        /is not a mysql-shim checkout/u,
       );
       assert.ok(!existsSync(join(dir, "out")));
     } finally {

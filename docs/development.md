@@ -243,10 +243,10 @@ motor MySQL sin modificar (`MysqlEngine`), que es el que tienen las instalacione
 Sirve para probar plugins con SQL propio de MySQL. No hay servidor: los datos siguen en
 un fichero SQLite.
 
-- `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim` de
-  ateeducacion/moodle-playground desde un commit fijado y la deja en
+- `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim`
+  (erseco/mysql-shim) desde un commit fijado y la deja en
   `/www/facturascripts/mysql-shim`. Para usar una copia local:
-  `MYSQL_SHIM_DIR=../moodle-playground/php/mysql-shim make bundle`.
+  `MYSQL_SHIM_DIR=../mysql-shim make bundle`.
 - `php/mysqli.php` define la clase global `mysqli`, que PHP WASM no trae, sobre esa
   libreria. El prepend de PHP la carga solo en este modo. Recibe la ruta del fichero
   como host (`FS_DB_HOST`).
@@ -266,7 +266,7 @@ Limites:
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
 El resto de diferencias con MySQL estan en el
-[README de la libreria](https://github.com/ateeducacion/moodle-playground/blob/main/php/mysql-shim/README.md#known-differences-from-mysql).
+[README de la libreria](https://github.com/erseco/mysql-shim/blob/main/README.md#known-differences-from-mysql).
 
 ## Cuando debes actualizar docs
 

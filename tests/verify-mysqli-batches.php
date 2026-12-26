@@ -46,6 +46,7 @@ foreach ([',(NOW(),1,2)', ' AS new ON DUPLICATE KEY UPDATE c = new.c'] as $tail)
 
 $db = new PlaygroundMysqli(':memory:', '', '', 'fs');
 $count = static fn (): int => (int) $db->query('SELECT COUNT(*) AS n FROM t')->fetch_assoc()['n'];
+$last = static fn (): int => (int) $db->query('SELECT LAST_INSERT_ID() AS id')->fetch_assoc()['id'];
 same(true, run($db, 'CREATE TABLE t (a INTEGER NOT NULL AUTO_INCREMENT, b VARCHAR(50), c DOUBLE, PRIMARY KEY (a)) ENGINE=InnoDB'), 'create');
 
 // A failed statement inserts nothing and leaves the caller's transaction alone.
@@ -69,7 +70,11 @@ $db->query('DELETE FROM t');
 $new = implode(',', array_map(static fn ($i) => "(NULL,'" . str_repeat('x', 20) . "$i',1)", range(1, 3000)));
 same(true, run($db, "INSERT INTO t VALUES $new"), 'insert');
 same([3000, 9001], [$db->affected_rows, $db->insert_id], 'affected_rows and insert_id');
+same(9001, $last(), 'LAST_INSERT_ID() with generated ids');
 same(false, $db->engine()->inTransaction(), 'transaction after a success');
+$db->query('DELETE FROM t');
+same(true, run($db, "INSERT INTO t VALUES $all"), 'insert with ids');
+same(9001, $last(), 'LAST_INSERT_ID() with ids in the rows');
 
 // A comment at the end of a statement, in a long script.
 $db->query('DELETE FROM t');
