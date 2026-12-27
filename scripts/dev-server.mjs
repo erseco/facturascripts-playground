@@ -140,7 +140,9 @@ async function proxyAddon(req, res, url) {
     return;
   }
 
+  // A ZIP that this server has, such as a plugin under development, is allowed.
   if (
+    parsedTargetUrl.host !== req.headers.host &&
     !isAllowedHost(parsedTargetUrl.hostname, outboundHttp.allowedHosts || [])
   ) {
     jsonResponse(res, 403, {

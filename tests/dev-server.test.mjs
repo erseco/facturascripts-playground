@@ -182,6 +182,14 @@ describe("dev-server addon proxy", () => {
     );
   });
 
+  it("accepts a ZIP that this server has, and no other local port", async () => {
+    const own = await proxy(`${base}/dist/MyPlugin.zip`);
+    assert.equal(own.status, 200);
+    await own.text();
+    const other = await proxy("http://127.0.0.1:1/dist/MyPlugin.zip");
+    assert.equal(other.status, 403);
+  });
+
   it("refuses allowed hosts that are not plugin downloads or pages", async () => {
     const response = await proxy("https://github.com/erseco/readme");
     assert.equal(response.status, 400);
