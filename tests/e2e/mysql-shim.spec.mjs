@@ -3,12 +3,12 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-// Which mysql-shim answers FacturaScripts, and whether a version that is not
-// released yet works in the playground. The bundle has the library of
-// MYSQL_SHIM_REF, or the pinned one without it (scripts/fetch-mysql-shim.sh):
+// Which mysql-shim answers FacturaScripts, and what it gives. The bundle has
+// the pinned library (scripts/fetch-mysql-shim.sh). To try another commit
+// before its release:
 //
 //   MYSQL_SHIM_REF=<commit> make bundle
-//   MYSQL_SHIM_REF=<commit> npx playwright test tests/e2e/mysql-shim-candidate.spec.mjs
+//   MYSQL_SHIM_REF=<commit> npx playwright test tests/e2e/mysql-shim.spec.mjs
 //
 // The MysqlShimProbe plugin ships probe.php, which runs the statements of a step
 // on FacturaScripts' own connection and tells which library it uses. The plugin
@@ -275,11 +275,7 @@ test("an invoice has the lines, taxes and accounting entry that MySQL gives", as
   ).toContainText("107,54");
 });
 
-test("what the candidate changes gives what MySQL gives", async ({
-  page,
-  baseURL,
-}) => {
-  test.skip(!candidateRef, "needs a bundle built with MYSQL_SHIM_REF");
+test("other statements give what MySQL gives", async ({ page, baseURL }) => {
   await boot(page, baseURL);
   await expectAnswers(page, "changes");
 

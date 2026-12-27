@@ -256,27 +256,26 @@ funcionando: el parametro ya no hace nada.
 
 Limites:
 
-- Los textos se comparan sin distinguir mayusculas (solo ASCII), pero si acentos.
+- Buscar (`LIKE`) y ordenar no distinguen mayusculas ni acentos. `=`, `IN` y las claves
+  unicas solo pasan por alto las mayusculas ASCII.
 - Solo existe la parte de `mysqli` que implementa la libreria: no hay sentencias
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
 El resto de diferencias con MySQL estan en el
 [README de la libreria](https://github.com/erseco/mysql-shim/blob/main/README.md#known-differences-from-mysql).
 
-`tests/e2e/mysql-shim-candidate.spec.mjs` comprueba que FacturaScripts funciona con la
-libreria con la que se genero el bundle, y que una factura guarda los importes, los
-impuestos y el asiento que da MySQL. Con `MYSQL_SHIM_REF` prueba tambien lo que cambia
-ese commit, antes de publicarlo:
+`tests/e2e/mysql-shim.spec.mjs` comprueba que FacturaScripts funciona con la libreria con
+la que se genero el bundle, y que una factura guarda los importes, los impuestos y el
+asiento que da MySQL. Para probar otro commit antes de publicarlo:
 
 ```bash
 export MYSQL_SHIM_REF=<SHA completo>
 make bundle
-npx playwright test --browser=all tests/e2e/mysql-shim-candidate.spec.mjs
+npx playwright test --browser=all tests/e2e/mysql-shim.spec.mjs
 ```
 
-En CI lo hace el job `mysql-shim-candidate` en las pull requests. Su commit es el
-`MYSQL_SHIM_REF` de ese job en `.github/workflows/ci.yml`; el commit fijado de los
-bundles publicados no cambia.
+En CI lo hace el job `mysql-shim` en las pull requests, con el commit fijado. Para probar
+otro, anade `MYSQL_SHIM_REF` al `env` de ese job en `.github/workflows/ci.yml`.
 
 ## Cuando debes actualizar docs
 

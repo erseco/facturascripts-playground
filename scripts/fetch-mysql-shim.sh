@@ -6,7 +6,7 @@
 # checksum verified).
 #
 # This script adds SOURCE.json: the commit, and a checksum of the PHP files.
-# tests/e2e/mysql-shim-candidate.spec.mjs compares it with what runs.
+# tests/e2e/mysql-shim.spec.mjs compares it with what runs.
 #
 # Usage: scripts/fetch-mysql-shim.sh <target directory>
 #
@@ -17,8 +17,8 @@
 set -eu
 
 # Full id of a commit on that repository's main branch.
-# v0.1.1
-MYSQL_SHIM_PINNED_REF="17a21589f38cbb1e24b4222bf428e2113c874eb8"
+# v0.2.0
+MYSQL_SHIM_PINNED_REF="aa5330a16b323a0a8f87baa8ccfd9d6badbeae01"
 
 TARGET=${1:?Usage: $0 <target directory>}
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

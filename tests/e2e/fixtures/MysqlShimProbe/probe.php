@@ -1,6 +1,6 @@
 <?php
 
-// E2E fixture for tests/e2e/mysql-shim-candidate.spec.mjs. Answers in JSON which
+// E2E fixture for tests/e2e/mysql-shim.spec.mjs. Answers in JSON which
 // library FacturaScripts' own connection uses, and what the statements of a step
 // give on it: rows, affected rows or a MySQL error. The test writes them in
 // statements.json when it makes the plugin.
