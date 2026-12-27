@@ -26,7 +26,7 @@ REPO_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 CACHE_DIR="$REPO_DIR/.cache/mysql-shim"
 REF=${MYSQL_SHIM_REF:-"$MYSQL_SHIM_PINNED_REF"}
 # A branch or a tag could move under us.
-if ! printf '%s\n' "$REF" | grep -Eqx '[0-9a-f]{40}'; then
+if [ "${#REF}" -ne 40 ] || ! printf '%s\n' "$REF" | grep -Eqx '[0-9a-f]{40}'; then
   echo "fetch-mysql-shim: MYSQL_SHIM_REF must be a full commit id, not $REF." >&2
   exit 1
 fi
@@ -52,6 +52,6 @@ fi
 MYSQL_SHIM_CACHE_DIR="$CACHE_DIR" sh "$LIBRARY_DIR/bin/build-dist.sh" "$TARGET"
 
 # One checksum for all: of the list "<sha256>  ./<path>" in the order of the paths.
-CHECKSUM=$(cd "$TARGET" && find . -type f -name '*.php' | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d ' ' -f 1)
+CHECKSUM=$(cd "$TARGET" && find . -type f -name '*.php' -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d ' ' -f 1)
 [ -z "${MYSQL_SHIM_DIR:-}" ] || REF=local
 printf '{"repository":"erseco/mysql-shim","ref":"%s","sha256":"%s"}\n' "$REF" "$CHECKSUM" > "$TARGET/SOURCE.json"

@@ -244,7 +244,10 @@ funcionando: el parametro ya no hace nada.
 - `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim`
   (erseco/mysql-shim) desde un commit fijado y la deja en
   `/www/facturascripts/mysql-shim`. Para usar una copia local:
-  `MYSQL_SHIM_DIR=../mysql-shim make bundle`.
+  `MYSQL_SHIM_DIR=../mysql-shim make bundle`. Para probar otro commit sin editar el
+  script: `MYSQL_SHIM_REF=<SHA completo> make bundle`.
+- `/www/facturascripts/mysql-shim/SOURCE.json` dice que commit lleva un bundle, con una
+  suma de comprobacion de los ficheros PHP de la libreria.
 - `php/mysqli.php` define la clase global `mysqli`, que PHP WASM no trae, sobre esa
   libreria. El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
   como host (`FS_DB_HOST`).
@@ -259,6 +262,21 @@ Limites:
 
 El resto de diferencias con MySQL estan en el
 [README de la libreria](https://github.com/erseco/mysql-shim/blob/main/README.md#known-differences-from-mysql).
+
+`tests/e2e/mysql-shim-candidate.spec.mjs` comprueba que FacturaScripts funciona con la
+libreria con la que se genero el bundle, y que una factura guarda los importes, los
+impuestos y el asiento que da MySQL. Con `MYSQL_SHIM_REF` prueba tambien lo que cambia
+ese commit, antes de publicarlo:
+
+```bash
+export MYSQL_SHIM_REF=<SHA completo>
+make bundle
+npx playwright test --browser=all tests/e2e/mysql-shim-candidate.spec.mjs
+```
+
+En CI lo hace el job `mysql-shim-candidate` en las pull requests. Su commit es el
+`MYSQL_SHIM_REF` de ese job en `.github/workflows/ci.yml`; el commit fijado de los
+bundles publicados no cambia.
 
 ## Cuando debes actualizar docs
 
