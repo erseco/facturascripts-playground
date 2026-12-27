@@ -149,7 +149,8 @@ Esto es lo que usa el ejemplo `blueprint-sample.json` para instalar CommandPalet
 Consejos practicos:
 
 - usa una URL directa al artefacto descargable, no la ficha HTML del plugin
-- si estas en local, la descarga pasa por `/__addon_proxy__`
+- si estas en local, la descarga pasa por `/__addon_proxy__`; tambien vale un ZIP que sirva
+  el propio servidor de desarrollo, por ejemplo `http://127.0.0.1:8085/dist/MiPlugin.zip`
 - si el host remoto no esta en `outboundHttp.allowedHosts`, la instalacion fallara con un error claro
 
 ### 3. Plugin desde GitHub para probar ramas o PRs

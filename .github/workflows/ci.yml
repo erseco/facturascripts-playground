@@ -82,3 +82,46 @@ jobs:
 
       - name: Run Playwright tests
         run: npm run test:e2e
+
+  # FacturaScripts on mysql-shim in the three browser engines. To try a version
+  # that is not released yet, add MYSQL_SHIM_REF with its full commit to the env
+  # of the job.
+  mysql-shim:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Build the bundle
+        run: make bundle
+
+      - name: Run the long statements of php/mysqli.php on mysql-shim
+        run: node --test tests/mysql-shim.test.mjs
+
+      # database.spec.mjs only in Chromium, like the rest of the suite: in Firefox
+      # the page stays blank after saving a form, also with the pinned library.
+      - name: Run the database tests
+        run: |
+          npx playwright test --browser=all tests/e2e/mysql-shim.spec.mjs
+          npx playwright test tests/e2e/database.spec.mjs
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mysql-shim-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
