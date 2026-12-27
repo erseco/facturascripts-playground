@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { get } from "node:http";
 import { createServer } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -188,6 +189,21 @@ describe("dev-server addon proxy", () => {
     await own.text();
     const other = await proxy("http://127.0.0.1:1/dist/MyPlugin.zip");
     assert.equal(other.status, 403);
+  });
+
+  it("does not take the Host header for its own name", async () => {
+    const target = encodeURIComponent("http://evil.example/dist/MyPlugin.zip");
+    const status = await new Promise((resolve, reject) => {
+      get(
+        `${base}/__addon_proxy__?url=${target}`,
+        { headers: { Host: "evil.example" } },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        },
+      ).on("error", reject);
+    });
+    assert.equal(status, 403);
   });
 
   it("refuses allowed hosts that are not plugin downloads or pages", async () => {
