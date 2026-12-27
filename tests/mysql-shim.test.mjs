@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -44,18 +52,62 @@ describe("database", () => {
     }
   });
 
+  const fetchShim = (target, env) =>
+    execFileSync(
+      "sh",
+      [
+        fileURLToPath(
+          new URL("../scripts/fetch-mysql-shim.sh", import.meta.url),
+        ),
+        target,
+      ],
+      { env: { ...process.env, ...env }, stdio: "pipe" },
+    );
+
+  it("only takes a full commit id in MYSQL_SHIM_REF", () => {
+    for (const ref of ["main", "v0.1.1", "17a2158", `${"a".repeat(40)}0`]) {
+      assert.throws(
+        () => fetchShim("unused", { MYSQL_SHIM_DIR: "", MYSQL_SHIM_REF: ref }),
+        /must be a full commit id/u,
+      );
+    }
+  });
+
+  it("writes which library it has installed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fs-shim-"));
+    try {
+      mkdirSync(join(dir, "bin"));
+      writeFileSync(
+        join(dir, "bin/build-dist.sh"),
+        `mkdir -p "$1/src"
+        printf a > "$1/src/Engine.php"
+        printf b > "$1/autoload.php"
+        printf c > "$1/README.txt"`,
+      );
+      const target = join(dir, "out");
+      fetchShim(target, { MYSQL_SHIM_DIR: dir, MYSQL_SHIM_REF: "" });
+      // Computed apart from the script. Only the PHP files count.
+      const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+      assert.deepEqual(
+        JSON.parse(readFileSync(join(target, "SOURCE.json"), "utf8")),
+        {
+          repository: "erseco/mysql-shim",
+          ref: "local",
+          sha256: sha256(
+            `${sha256("b")}  ./autoload.php\n${sha256("a")}  ./src/Engine.php\n`,
+          ),
+        },
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses to build from a MYSQL_SHIM_DIR that is not the library", () => {
     const dir = mkdtempSync(join(tmpdir(), "fs-shim-"));
     try {
-      const script = fileURLToPath(
-        new URL("../scripts/fetch-mysql-shim.sh", import.meta.url),
-      );
       assert.throws(
-        () =>
-          execFileSync("sh", [script, join(dir, "out")], {
-            env: { ...process.env, MYSQL_SHIM_DIR: dir },
-            stdio: "pipe",
-          }),
+        () => fetchShim(join(dir, "out"), { MYSQL_SHIM_DIR: dir }),
         /is not a mysql-shim checkout/u,
       );
       assert.ok(!existsSync(join(dir, "out")));

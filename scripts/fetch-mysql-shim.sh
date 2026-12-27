@@ -5,22 +5,32 @@
 # commit, and its own bin/build-dist.sh adds the WordPress translator (pinned and
 # checksum verified).
 #
+# This script adds SOURCE.json: the commit, and a checksum of the PHP files.
+# tests/e2e/mysql-shim-candidate.spec.mjs compares it with what runs.
+#
 # Usage: scripts/fetch-mysql-shim.sh <target directory>
 #
 # Environment:
 #   MYSQL_SHIM_DIR  Local mysql-shim checkout to use instead of the pinned commit.
+#   MYSQL_SHIM_REF  Another commit (its full id) to use instead of the pinned one.
 
 set -eu
 
 # Full id of a commit on that repository's main branch.
 # v0.1.1
-MYSQL_SHIM_REF="17a21589f38cbb1e24b4222bf428e2113c874eb8"
+MYSQL_SHIM_PINNED_REF="17a21589f38cbb1e24b4222bf428e2113c874eb8"
 
 TARGET=${1:?Usage: $0 <target directory>}
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 CACHE_DIR="$REPO_DIR/.cache/mysql-shim"
-LIBRARY_DIR=${MYSQL_SHIM_DIR:-"$CACHE_DIR/mysql-shim-$MYSQL_SHIM_REF"}
+REF=${MYSQL_SHIM_REF:-"$MYSQL_SHIM_PINNED_REF"}
+# A branch or a tag could move under us.
+if ! printf '%s\n' "$REF" | grep -Eqx '[0-9a-f]{40}'; then
+  echo "fetch-mysql-shim: MYSQL_SHIM_REF must be a full commit id, not $REF." >&2
+  exit 1
+fi
+LIBRARY_DIR=${MYSQL_SHIM_DIR:-"$CACHE_DIR/mysql-shim-$REF"}
 
 mkdir -p "$CACHE_DIR"
 
@@ -32,11 +42,16 @@ if [ ! -f "$LIBRARY_DIR/bin/build-dist.sh" ]; then
   WORK=$(mktemp -d "$CACHE_DIR/work.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT
   curl --fail --silent --show-error --location --retry 3 --output "$WORK/source.tar.gz" \
-    "https://github.com/erseco/mysql-shim/archive/$MYSQL_SHIM_REF.tar.gz"
+    "https://github.com/erseco/mysql-shim/archive/$REF.tar.gz"
   # Extract aside and rename, so an interrupted run never leaves half a library.
   tar -xzf "$WORK/source.tar.gz" -C "$WORK"
-  rm -rf "$CACHE_DIR/mysql-shim-$MYSQL_SHIM_REF"
-  mv "$WORK/mysql-shim-$MYSQL_SHIM_REF" "$CACHE_DIR/"
+  rm -rf "$CACHE_DIR/mysql-shim-$REF"
+  mv "$WORK/mysql-shim-$REF" "$CACHE_DIR/"
 fi
 
 MYSQL_SHIM_CACHE_DIR="$CACHE_DIR" sh "$LIBRARY_DIR/bin/build-dist.sh" "$TARGET"
+
+# One checksum for all: of the list "<sha256>  ./<path>" in the order of the paths.
+CHECKSUM=$(cd "$TARGET" && find . -type f -name '*.php' | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d ' ' -f 1)
+[ -z "${MYSQL_SHIM_DIR:-}" ] || REF=local
+printf '{"repository":"erseco/mysql-shim","ref":"%s","sha256":"%s"}\n' "$REF" "$CHECKSUM" > "$TARGET/SOURCE.json"
