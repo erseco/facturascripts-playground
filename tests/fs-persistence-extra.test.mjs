@@ -22,7 +22,8 @@ function answered(request) {
 // named step error out instead.
 function createFakeIndexedDB({ fail = null, alwaysUpgrade = false } = {}) {
   const databases = new Map();
-  const later = queueMicrotask;
+  // After the callbacks of the requests, as IndexedDB does.
+  const later = (fn) => setImmediate(fn);
   return {
     databases,
     open(name) {
