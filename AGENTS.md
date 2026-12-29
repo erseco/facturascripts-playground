@@ -100,9 +100,10 @@ Preserve existing decisions unless the task explicitly changes them.
   the same blueprint retains the journal. Keep journaling active after clearing it.
   Source identity is defined in `src/shared/paths.js` and handled by the shell.
 - Normalize journal operations before hydration to avoid copying every repeated
-  SQLite write. A flush saves only the files that changed: never rewrite the
-  whole store. Keep recovery checkpoints coherent; replay only safe GET/HEAD
-  requests after a crash, with restart-loop guards intact.
+  SQLite write. A flush saves only the files that changed, and of an SQLite
+  database only the 64 KB blocks that changed: never rewrite the whole store.
+  Keep recovery checkpoints coherent; replay only safe GET/HEAD requests after a
+  crash, with restart-loop guards intact.
   Snapshot the SQLite DB together with its `-journal` file: without it, a crash
   mid-transaction leaves a damaged DB. Reset `forceCleanBoot` after a clean
   boot, or crash recovery wipes the data.

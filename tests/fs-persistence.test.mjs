@@ -9,6 +9,12 @@ import {
   operationTouchesPathPrefix,
 } from "../src/runtime/fs-persistence.js";
 
+// IndexedDB tells when the result of a request is ready.
+function answered(request) {
+  queueMicrotask(() => request.onsuccess?.());
+  return request;
+}
+
 // Restarting the runtime right after flushNow() resolves tears the worker down.
 // If a debounced flush had already drained pendingOps and was still inside its
 // IndexedDB transaction, flushNow() saw nothing pending and resolved at once, so
@@ -25,7 +31,7 @@ test("flushNow waits for a debounced flush that is still committing", async (t) 
     transaction(_store, mode) {
       const tx = {
         objectStore: () => ({
-          getAllKeys: () => ({ result: [] }),
+          getAllKeys: () => answered({ result: [] }),
           add: (op) => {
             persisted.push(op);
             return { result: op };
