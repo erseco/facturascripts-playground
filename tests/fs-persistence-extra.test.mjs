@@ -11,6 +11,12 @@ import {
   operationTouchesPathPrefix,
 } from "../src/runtime/fs-persistence.js";
 
+// IndexedDB tells when the result of a request is ready.
+function answered(request) {
+  queueMicrotask(() => request.onsuccess?.());
+  return request;
+}
+
 // Minimal async IndexedDB: one Map of stores per database name. Requests and
 // transactions settle on a microtask, like the real API. `fail` makes the
 // named step error out instead.
@@ -45,7 +51,7 @@ function createFakeIndexedDB({ fail = null, alwaysUpgrade = false } = {}) {
                 getAll: () => ({
                   result: fail === "noResult" ? undefined : [...rows],
                 }),
-                getAllKeys: () => ({ result: [...rows] }),
+                getAllKeys: () => answered({ result: [...rows] }),
                 clear: () => {
                   rows.length = 0;
                 },
