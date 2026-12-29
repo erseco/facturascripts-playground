@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -71,6 +72,70 @@ describe("database", () => {
         /must be a full commit id/u,
       );
     }
+  });
+
+  const ref = "a".repeat(40);
+  function installArchive(t, name, commit = ref) {
+    const dir = mkdtempSync(join(tmpdir(), "fs-archive-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    // Keep the script's repository-relative download cache inside the fixture.
+    mkdirSync(join(dir, "scripts"));
+    const script = join(dir, "scripts/fetch-mysql-shim.sh");
+    copyFileSync(
+      new URL("../scripts/fetch-mysql-shim.sh", import.meta.url),
+      script,
+    );
+    writeFileSync(
+      join(dir, "curl"),
+      '#!/bin/sh\nset -eu\nwhile [ "$1" != "--output" ]; do shift; done\ncp archive.tar.gz "$2"\n',
+      { mode: 0o755 },
+    );
+    const root = `${name}-${commit}`;
+    mkdirSync(join(dir, root, "bin"), { recursive: true });
+    writeFileSync(join(dir, root, "autoload.php"), "<?php");
+    writeFileSync(
+      join(dir, root, "bin/build-dist.sh"),
+      'mkdir -p "$1" && echo "<?php" > "$1/autoload.php"',
+    );
+    execFileSync("tar", ["-czf", "archive.tar.gz", root], { cwd: dir });
+    const result = spawnSync("sh", [script, "out"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MYSQL_SHIM_DIR: "",
+        MYSQL_SHIM_REF: ref,
+        PATH: `${dir}:${process.env.PATH}`,
+      },
+    });
+    return { dir, result };
+  }
+
+  for (const name of ["mysql-shim", "mysql-sqlite-bridge"]) {
+    it(`installs the requested commit from a ${name} archive`, (t) => {
+      const { result, dir } = installArchive(t, name);
+      assert.equal(result.status, 0, result.stderr);
+      const metadata = JSON.parse(
+        readFileSync(join(dir, "out/SOURCE.json"), "utf8"),
+      );
+      assert.equal(metadata.ref, ref);
+      assert.equal(metadata.repository, "erseco/mysql-shim");
+      assert.ok(
+        existsSync(
+          join(dir, ".cache/mysql-shim", `mysql-shim-${ref}`, "autoload.php"),
+        ),
+      );
+    });
+  }
+
+  it("rejects a library archive for a different commit", (t) => {
+    const { result, dir } = installArchive(
+      t,
+      "mysql-sqlite-bridge",
+      "b".repeat(40),
+    );
+    assert.equal(result.status, 1);
+    assert.equal(existsSync(join(dir, "out")), false);
   });
 
   it("writes which library it has installed", () => {

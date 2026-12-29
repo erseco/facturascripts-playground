@@ -21,8 +21,8 @@ set -eu
 MYSQL_SHIM_PINNED_REF="902aa59a26a3710e4543a1f526c065096b1c4811"
 
 TARGET=${1:?Usage: $0 <target directory>}
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPO_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+REPO_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
 CACHE_DIR="$REPO_DIR/.cache/mysql-shim"
 REF=${MYSQL_SHIM_REF:-"$MYSQL_SHIM_PINNED_REF"}
 # A branch or a tag could move under us.
@@ -43,10 +43,20 @@ if [ ! -f "$LIBRARY_DIR/bin/build-dist.sh" ]; then
   trap 'rm -rf "$WORK"' EXIT
   curl --fail --silent --show-error --location --retry 3 --output "$WORK/source.tar.gz" \
     "https://github.com/erseco/mysql-shim/archive/$REF.tar.gz"
-  # Extract aside and rename, so an interrupted run never leaves half a library.
-  tar -xzf "$WORK/source.tar.gz" -C "$WORK"
-  rm -rf "$CACHE_DIR/mysql-shim-$REF"
-  mv "$WORK/mysql-shim-$REF" "$CACHE_DIR/"
+  # GitHub changes the archive prefix after a rename. Keep checking the commit.
+  mkdir "$WORK/source"
+  tar -xzf "$WORK/source.tar.gz" -C "$WORK/source"
+  set -- "$WORK/source"/*-"$REF"
+  if [ "$#" -ne 1 ] || [ ! -f "$1/bin/build-dist.sh" ] || [ ! -f "$1/autoload.php" ]; then
+    echo "fetch-mysql-shim: expected one library directory for $REF." >&2
+    exit 1
+  fi
+  # Publish under the stable cache name, even if another build finishes first.
+  mv "$1" "$WORK/mysql-shim-$REF"
+  if [ -d "$LIBRARY_DIR" ] && [ ! -f "$LIBRARY_DIR/bin/build-dist.sh" ]; then
+    rm -rf "$CACHE_DIR/mysql-shim-$REF"
+  fi
+  mv "$WORK/mysql-shim-$REF" "$CACHE_DIR/" 2>/dev/null || [ -f "$LIBRARY_DIR/bin/build-dist.sh" ]
 fi
 
 MYSQL_SHIM_CACHE_DIR="$CACHE_DIR" sh "$LIBRARY_DIR/bin/build-dist.sh" "$TARGET"
