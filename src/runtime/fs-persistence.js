@@ -57,7 +57,7 @@ async function loadOps(db) {
     store.getAll(),
     store.getAllKeys(),
   ]);
-  return (ops || []).map((op, i) => ({ op, key: keys[i] }));
+  return (ops || []).map((op, i) => ({ op, key: keys.at(i) }));
 }
 
 /**
@@ -96,7 +96,7 @@ function createSavedOps(db, saved) {
           moved.map((op) => store.get(op.key)),
         );
         moved.forEach((op, i) => {
-          contents.set(op, found[i]?.data);
+          contents.set(op, found.at(i)?.data);
         });
       }
       const records = added.map((op) => {
@@ -113,7 +113,7 @@ function createSavedOps(db, saved) {
       });
       savedOps = [
         ...kept,
-        ...records.map((op, i) => describe({ op, key: keys[i] })),
+        ...records.map((op, i) => describe({ op, key: keys.at(i) })),
       ];
     },
   };
