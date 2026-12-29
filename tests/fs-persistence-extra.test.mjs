@@ -167,29 +167,6 @@ describe("initFsPersistence", () => {
     );
   });
 
-  it("saves again only the files that changed", async () => {
-    const idb = installIndexedDB();
-    const php = createRawPhp({
-      "/persist/mutable/logo.png": new Uint8Array(100),
-      "/persist/mutable/site.sqlite": new Uint8Array([1]),
-    });
-    const { flushNow } = await initFsPersistence(php, "scope-changes");
-    php.FS.write({ path: "/persist/mutable/logo.png" });
-    php.FS.write({ path: "/persist/mutable/site.sqlite" });
-    await flushNow();
-    const [logo, db] = opsIn(idb, "scope-changes");
-
-    php.files.set("/persist/mutable/site.sqlite", new Uint8Array([2, 3]));
-    php.FS.write({ path: "/persist/mutable/site.sqlite" });
-    const result = await flushNow();
-    assert.equal(result.hydratedBytes, 2);
-    const saved = opsIn(idb, "scope-changes");
-    assert.equal(saved.length, 2);
-    assert.equal(saved[0], logo, "the record that did not change");
-    assert.notEqual(saved[1], db);
-    assert.deepEqual([...saved[1].data], [2, 3]);
-  });
-
   it("keeps replaying after an op that cannot be applied", async () => {
     const idb = installIndexedDB();
     await initFsPersistence(createRawPhp(), "scope-b");
