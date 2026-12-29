@@ -10,7 +10,7 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use FacturaScripts\Core\Base\DataBase;
 
-// The same checksum as scripts/fetch-mysql-sqlite-bridge.sh, over the files that
+// The same checksum as scripts/copy-mysql-sqlite-bridge.sh, over the files that
 // are here now.
 function installedChecksum(string $directory): string
 {

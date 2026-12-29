@@ -83,8 +83,7 @@ jobs:
       - name: Run Playwright tests
         run: npm run test:e2e
 
-  # FacturaScripts in the three browser engines, on the library of
-  # mysql-sqlite-bridge/composer.lock.
+  # FacturaScripts in the three browser engines.
   mysql-shim:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
