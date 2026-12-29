@@ -41,29 +41,29 @@ function createFakeIndexedDB({ fail = null, alwaysUpgrade = false } = {}) {
             const rows = stores.get(store);
             const tx = {
               objectStore: () => ({
-                getAll() {
-                  const getReq = {};
-                  later(() => {
-                    if (fail === "getAll") {
-                      getReq.error = new Error("read failed");
-                      getReq.onerror();
-                      return;
-                    }
-                    getReq.result = fail === "noResult" ? undefined : [...rows];
-                    getReq.onsuccess();
-                  });
-                  return getReq;
-                },
+                // The key of a record is the record itself.
+                getAll: () => ({
+                  result: fail === "noResult" ? undefined : [...rows],
+                }),
+                getAllKeys: () => ({ result: [...rows] }),
                 clear: () => {
                   rows.length = 0;
                 },
-                add: (row) => rows.push(row),
+                delete: (key) => rows.splice(rows.indexOf(key), 1),
+                add: (row) => {
+                  rows.push(row);
+                  return { result: row };
+                },
               }),
             };
             later(() => {
               if (fail === "transaction") {
                 tx.error = new Error("transaction aborted");
                 tx.onerror?.();
+                tx.onabort?.();
+              } else if (fail === "getAll") {
+                tx.error = new Error("read failed");
+                tx.onabort();
               } else {
                 tx.oncomplete?.();
               }
@@ -110,6 +110,7 @@ function createRawPhp(initial = {}) {
     [__private__dont__use]: { FS },
     addEventListener() {},
     removeEventListener() {},
+    fileExists: (path) => files.has(path),
     readFileAsBuffer(path) {
       if (!files.has(path)) throw new Error(`ENOENT ${path}`);
       return files.get(path);
@@ -381,6 +382,7 @@ describe("flushPendingOps", () => {
           if (path === "/persist/vanished") throw new Error("ENOENT");
           return new Uint8Array(4);
         },
+        fileExists: (path) => path !== "/persist/vanished",
       },
       [
         { operation: "WRITE", path: "/persist/kept", nodeType: "file" },

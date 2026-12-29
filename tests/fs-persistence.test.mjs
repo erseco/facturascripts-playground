@@ -25,23 +25,18 @@ test("flushNow waits for a debounced flush that is still committing", async (t) 
     transaction(_store, mode) {
       const tx = {
         objectStore: () => ({
-          getAll() {
-            const req = {};
-            queueMicrotask(() => {
-              req.result = [...persisted];
-              req.onsuccess();
-            });
-            return req;
+          getAllKeys: () => ({ result: [] }),
+          add: (op) => {
+            persisted.push(op);
+            return { result: op };
           },
-          clear: () => {
-            persisted.length = 0;
-          },
-          add: (op) => persisted.push(op),
         }),
       };
       if (mode === "readwrite") {
         commit = () => tx.oncomplete();
         writeStarted();
+      } else {
+        queueMicrotask(() => tx.oncomplete());
       }
       return tx;
     },
