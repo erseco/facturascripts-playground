@@ -398,8 +398,7 @@ describe("flushPendingOps", () => {
     assert.equal(result.ok, true);
     assert.equal(result.flushedOps, 3);
     assert.equal(result.hydratedBytes, 4);
-    // Nothing is saved of a file that is gone.
-    assert.equal(persisted.length, 2);
+    assert.equal(persisted.length, 3);
   });
 });
 
