@@ -241,15 +241,15 @@ instalaciones reales. No hay servidor: los datos estan en un fichero SQLite,
 `/persist/mutable/db/facturascripts.mysql.sqlite`. Los enlaces antiguos con `?db=mysql` siguen
 funcionando: el parametro ya no hace nada.
 
-- `scripts/fetch-mysql-shim.sh` descarga la libreria `mysql-shim`
-  (erseco/mysql-shim) desde un commit fijado y la deja en
-  `/www/facturascripts/mysql-shim`. Para usar una copia local:
-  `MYSQL_SHIM_DIR=../mysql-shim make bundle`. Para probar otro commit sin editar el
-  script: `MYSQL_SHIM_REF=<SHA completo> make bundle`.
+- `scripts/fetch-mysql-sqlite-bridge.sh` instala con Composer la libreria
+  [MySQL SQLite Bridge](https://github.com/erseco/mysql-sqlite-bridge), en la version de
+  `mysql-sqlite-bridge/composer.lock`, y la deja en `/www/facturascripts/mysql-shim`.
+  Dependabot abre una PR con cada version nueva. Para usar una copia local:
+  `MYSQL_SQLITE_BRIDGE_DIR=../mysql-sqlite-bridge make bundle`.
 - `/www/facturascripts/mysql-shim/SOURCE.json` dice que commit lleva un bundle, con una
   suma de comprobacion de los ficheros PHP de la libreria.
-- `php/mysqli.php` define la clase global `mysqli`, que PHP WASM no trae, sobre esa
-  libreria. El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
+- `mysqli.php`, de esa libreria, define la clase global `mysqli`, que PHP WASM no trae.
+  El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
   como host (`FS_DB_HOST`).
 - Los `INSERT` de mas de 32 KB se ejecutan por tandas: analizar entera la semilla de
   ciudades agotaba los 256 MB de PHP 8.1.
@@ -262,20 +262,20 @@ Limites:
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
 El resto de diferencias con MySQL estan en el
-[README de la libreria](https://github.com/erseco/mysql-shim/blob/main/README.md#known-differences-from-mysql).
+[documentacion de la libreria](https://github.com/erseco/mysql-sqlite-bridge/blob/main/docs/known-differences.md).
 
 `tests/e2e/mysql-shim.spec.mjs` comprueba que FacturaScripts funciona con la libreria con
 la que se genero el bundle, y que una factura guarda los importes, los impuestos y el
-asiento que da MySQL. Para probar otro commit antes de publicarlo:
+asiento que da MySQL. Para probar la libreria antes de publicarla:
 
 ```bash
-export MYSQL_SHIM_REF=<SHA completo>
+export MYSQL_SQLITE_BRIDGE_DIR=../mysql-sqlite-bridge
 make bundle
 npx playwright test --browser=all tests/e2e/mysql-shim.spec.mjs
 ```
 
-En CI lo hace el job `mysql-shim` en las pull requests, con el commit fijado. Para probar
-otro, anade `MYSQL_SHIM_REF` al `env` de ese job en `.github/workflows/ci.yml`.
+En CI lo hace el job `mysql-shim` en las pull requests. Para probar ahi una rama de la
+libreria, pide `dev-<rama>` en `mysql-sqlite-bridge/`.
 
 ## Cuando debes actualizar docs
 

@@ -1,4 +1,4 @@
-// FacturaScripts runs its MySQL engine; mysql-shim keeps the data in this SQLite file.
+// FacturaScripts runs its MySQL engine; MySQL SQLite Bridge keeps the data in this SQLite file.
 // Keep the ".sqlite" suffix: fs-persistence skips the journal next to it by name.
 export const PLAYGROUND_DB_PATH =
   "/persist/mutable/db/facturascripts.mysql.sqlite";

@@ -17,7 +17,7 @@ for deploy, SQLite, or cache decisions. Inspect `bootstrap.js` for boot,
 ## Core source and database
 
 - Core lives at `/www/facturascripts`; mutable DB/config/session state lives under `/persist/mutable`. Writable application trees are `Dinamic`, `MyFiles`, and `Plugins`.
-- The core is official and has no database patches: `FS_CHANNEL=stable` is the release ZIP and `dev` is `master` of `NeoRazorX/facturascripts`. The bundled `mysql-shim` library and `php/mysqli.php` run its `MysqlEngine` on a SQLite file.
+- The core is official and has no database patches: `FS_CHANNEL=stable` is the release ZIP and `dev` is `master` of `NeoRazorX/facturascripts`. The bundled MySQL SQLite Bridge, with its global `mysqli` class, runs its `MysqlEngine` on a SQLite file.
 - `config.php` must keep `FS_DB_TYPE = mysql`, `FS_DB_HOST = /persist/mutable/db/facturascripts.mysql.sqlite`, foreign keys enabled, and core/addon updates disabled inside the readonly playground.
 - Connect through `FacturaScripts\Core\Base\DataBase` after loading `config.php` and `vendor/autoload.php`. Never replace the file DB with `:memory:`; PHP state and PDO connections end after each request.
 - Preserve the readonly-core/mutable-overlay split and the OPcache namespace keyed by PHP version plus exact bundle SHA-256.

@@ -3,12 +3,12 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-// Which mysql-shim answers FacturaScripts, and what it gives. The bundle has
-// the pinned library (scripts/fetch-mysql-shim.sh). To try another commit
-// before its release:
+// Which library answers FacturaScripts, and what it gives. The bundle has the
+// version of mysql-sqlite-bridge/composer.lock. To try another one before its
+// release:
 //
-//   MYSQL_SHIM_REF=<commit> make bundle
-//   MYSQL_SHIM_REF=<commit> npx playwright test tests/e2e/mysql-shim.spec.mjs
+//   MYSQL_SQLITE_BRIDGE_DIR=<checkout> make bundle
+//   MYSQL_SQLITE_BRIDGE_DIR=<checkout> npx playwright test tests/e2e/mysql-shim.spec.mjs
 //
 // The MysqlShimProbe plugin ships probe.php, which runs the statements of a step
 // on FacturaScripts' own connection and tells which library it uses. The plugin
@@ -17,11 +17,12 @@ test.describe.configure({ timeout: 300_000 });
 
 const repoPath = (path) =>
   fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const candidateRef = process.env.MYSQL_SHIM_REF || undefined;
-const pinnedRef = readFileSync(
-  repoPath("scripts/fetch-mysql-shim.sh"),
-  "utf8",
-).match(/^MYSQL_SHIM_PINNED_REF="([0-9a-f]{40})"$/mu)[1];
+const lock = JSON.parse(
+  readFileSync(repoPath("mysql-sqlite-bridge/composer.lock"), "utf8"),
+);
+const expectedRef = process.env.MYSQL_SQLITE_BRIDGE_DIR
+  ? "local"
+  : lock.packages[0].dist.reference;
 
 // What each step runs, next to the answers of MySQL 8.4.
 const STEPS = {
@@ -210,7 +211,7 @@ async function expectAnswers(page, step) {
   expect(STEPS[step].map(([sql], i) => [sql, answers[i]])).toEqual(STEPS[step]);
 }
 
-test("FacturaScripts runs on the mysql-shim that the bundle was built with", async ({
+test("FacturaScripts runs on the library that the bundle was built with", async ({
   page,
   baseURL,
 }) => {
@@ -219,8 +220,8 @@ test("FacturaScripts runs on the mysql-shim that the bundle was built with", asy
   expect(library).not.toBeNull();
   expect(library.file).toBe("/www/facturascripts/mysql-shim/src/Engine.php");
   expect(library.source).toEqual({
-    repository: "erseco/mysql-shim",
-    ref: candidateRef ?? pinnedRef,
+    repository: "erseco/mysql-sqlite-bridge",
+    ref: expectedRef,
     sha256: library.sha256,
   });
   expect(library.statements).toBeGreaterThan(0);

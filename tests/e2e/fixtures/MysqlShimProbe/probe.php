@@ -10,14 +10,14 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use FacturaScripts\Core\Base\DataBase;
 
-// The same checksum as scripts/fetch-mysql-shim.sh, over the files that are here
-// now. mysqli.php is the playground's own and joins them later.
+// The same checksum as scripts/fetch-mysql-sqlite-bridge.sh, over the files that
+// are here now.
 function installedChecksum(string $directory): string
 {
     $files = [];
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)) as $file) {
         $path = './' . substr($file->getPathname(), strlen($directory) + 1);
-        if ($file->getExtension() === 'php' && $path !== './mysqli.php') {
+        if ($file->getExtension() === 'php') {
             $files[$path] = hash_file('sha256', $file->getPathname());
         }
     }
@@ -52,7 +52,7 @@ foreach ($statements as $sql) {
 }
 
 $library = null;
-if (class_exists('MysqlShim\Engine', false) === true && $link->engine() instanceof MysqlShim\Engine) {
+if (class_exists('MysqlSqliteBridge\Engine', false) === true && $link->engine() instanceof MysqlSqliteBridge\Engine) {
     $file = (new ReflectionClass($link->engine()))->getFileName();
     $directory = dirname($file, 2);
     $library = [

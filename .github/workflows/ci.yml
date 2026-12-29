@@ -83,9 +83,8 @@ jobs:
       - name: Run Playwright tests
         run: npm run test:e2e
 
-  # FacturaScripts on mysql-shim in the three browser engines. To try a version
-  # that is not released yet, add MYSQL_SHIM_REF with its full commit to the env
-  # of the job.
+  # FacturaScripts in the three browser engines, on the library of
+  # mysql-sqlite-bridge/composer.lock.
   mysql-shim:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -106,9 +105,6 @@ jobs:
 
       - name: Build the bundle
         run: make bundle
-
-      - name: Run the long statements of php/mysqli.php on mysql-shim
-        run: node --test tests/mysql-shim.test.mjs
 
       # database.spec.mjs only in Chromium, like the rest of the suite: in Firefox
       # the page stays blank after saving a form, also with the pinned library.
