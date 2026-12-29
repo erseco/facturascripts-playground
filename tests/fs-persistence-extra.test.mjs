@@ -41,29 +41,29 @@ function createFakeIndexedDB({ fail = null, alwaysUpgrade = false } = {}) {
             const rows = stores.get(store);
             const tx = {
               objectStore: () => ({
-                getAll() {
-                  const getReq = {};
-                  later(() => {
-                    if (fail === "getAll") {
-                      getReq.error = new Error("read failed");
-                      getReq.onerror();
-                      return;
-                    }
-                    getReq.result = fail === "noResult" ? undefined : [...rows];
-                    getReq.onsuccess();
-                  });
-                  return getReq;
-                },
+                // The key of a record is the record itself.
+                getAll: () => ({
+                  result: fail === "noResult" ? undefined : [...rows],
+                }),
+                getAllKeys: () => ({ result: [...rows] }),
                 clear: () => {
                   rows.length = 0;
                 },
-                add: (row) => rows.push(row),
+                delete: (key) => rows.splice(rows.indexOf(key), 1),
+                add: (row) => {
+                  rows.push(row);
+                  return { result: row };
+                },
               }),
             };
             later(() => {
               if (fail === "transaction") {
                 tx.error = new Error("transaction aborted");
                 tx.onerror?.();
+                tx.onabort?.();
+              } else if (fail === "getAll") {
+                tx.error = new Error("read failed");
+                tx.onabort();
               } else {
                 tx.oncomplete?.();
               }
@@ -165,6 +165,29 @@ describe("initFsPersistence", () => {
       [...fresh.files.get("/persist/mutable/config/state.json")],
       [1, 2],
     );
+  });
+
+  it("saves again only the files that changed", async () => {
+    const idb = installIndexedDB();
+    const php = createRawPhp({
+      "/persist/mutable/logo.png": new Uint8Array(100),
+      "/persist/mutable/site.sqlite": new Uint8Array([1]),
+    });
+    const { flushNow } = await initFsPersistence(php, "scope-changes");
+    php.FS.write({ path: "/persist/mutable/logo.png" });
+    php.FS.write({ path: "/persist/mutable/site.sqlite" });
+    await flushNow();
+    const [logo, db] = opsIn(idb, "scope-changes");
+
+    php.files.set("/persist/mutable/site.sqlite", new Uint8Array([2, 3]));
+    php.FS.write({ path: "/persist/mutable/site.sqlite" });
+    const result = await flushNow();
+    assert.equal(result.hydratedBytes, 2);
+    const saved = opsIn(idb, "scope-changes");
+    assert.equal(saved.length, 2);
+    assert.equal(saved[0], logo, "the record that did not change");
+    assert.notEqual(saved[1], db);
+    assert.deepEqual([...saved[1].data], [2, 3]);
   });
 
   it("keeps replaying after an op that cannot be applied", async () => {
@@ -381,6 +404,7 @@ describe("flushPendingOps", () => {
           if (path === "/persist/vanished") throw new Error("ENOENT");
           return new Uint8Array(4);
         },
+        fileExists: (path) => path !== "/persist/vanished",
       },
       [
         { operation: "WRITE", path: "/persist/kept", nodeType: "file" },

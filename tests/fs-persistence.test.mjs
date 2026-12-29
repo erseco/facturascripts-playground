@@ -25,18 +25,10 @@ test("flushNow waits for a debounced flush that is still committing", async (t) 
     transaction(_store, mode) {
       const tx = {
         objectStore: () => ({
-          getAll() {
-            const req = {};
-            queueMicrotask(() => {
-              req.result = [...persisted];
-              req.onsuccess();
-            });
-            return req;
+          add: (op) => {
+            persisted.push(op);
+            return { result: op };
           },
-          clear: () => {
-            persisted.length = 0;
-          },
-          add: (op) => persisted.push(op),
         }),
       };
       if (mode === "readwrite") {
@@ -306,4 +298,40 @@ test("operationTouchesPathPrefix matches renames touching the prefix", () => {
     ),
     true,
   );
+});
+
+test("a saved file that cannot be read keeps its record", async () => {
+  const pendingOps = [
+    {
+      operation: "RENAME",
+      path: "/persist/a",
+      toPath: "/persist/b",
+      nodeType: "file",
+    },
+  ];
+  const flush = (exists) =>
+    flushPendingOps({
+      rawPhp: {
+        readFileAsBuffer() {
+          throw new RangeError("Array buffer allocation failed");
+        },
+        fileExists: () => exists,
+      },
+      pendingOps,
+      loadPersistedOps: async () => [
+        { operation: "WRITE", path: "/persist/a", nodeType: "file" },
+      ],
+      replacePersistedOps: async () => {
+        assert.equal(exists, false, "the good record was replaced");
+      },
+    });
+
+  const failed = await flush(true);
+  assert.equal(failed.reason, "flush-failed");
+  assert.match(failed.error.message, /Could not read \/persist\/b/u);
+  assert.equal(pendingOps.length, 1);
+
+  // A file that is not there any more must not stop every later flush.
+  assert.equal((await flush(false)).ok, true);
+  assert.equal(pendingOps.length, 0);
 });
