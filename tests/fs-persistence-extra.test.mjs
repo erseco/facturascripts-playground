@@ -110,6 +110,7 @@ function createRawPhp(initial = {}) {
     [__private__dont__use]: { FS },
     addEventListener() {},
     removeEventListener() {},
+    fileExists: (path) => files.has(path),
     readFileAsBuffer(path) {
       if (!files.has(path)) throw new Error(`ENOENT ${path}`);
       return files.get(path);
@@ -397,7 +398,8 @@ describe("flushPendingOps", () => {
     assert.equal(result.ok, true);
     assert.equal(result.flushedOps, 3);
     assert.equal(result.hydratedBytes, 4);
-    assert.equal(persisted.length, 3);
+    // Nothing is saved of a file that is gone.
+    assert.equal(persisted.length, 2);
   });
 });
 
