@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 // Which library answers FacturaScripts, and what it gives. The bundle has the
-// version of mysql-sqlite-bridge/composer.lock. To try another one before its
+// npm package @erseco/mysql-sqlite-bridge. To try a version of it before its
 // release:
 //
 //   MYSQL_SQLITE_BRIDGE_DIR=<checkout> make bundle
@@ -17,12 +17,10 @@ test.describe.configure({ timeout: 300_000 });
 
 const repoPath = (path) =>
   fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const lock = JSON.parse(
-  readFileSync(repoPath("mysql-sqlite-bridge/composer.lock"), "utf8"),
-);
-const expectedRef = process.env.MYSQL_SQLITE_BRIDGE_DIR
+const lock = JSON.parse(readFileSync(repoPath("package-lock.json"), "utf8"));
+const expectedVersion = process.env.MYSQL_SQLITE_BRIDGE_DIR
   ? "local"
-  : lock.packages[0].dist.reference;
+  : lock.packages["node_modules/@erseco/mysql-sqlite-bridge"].version;
 
 // What each step runs, next to the answers of MySQL 8.4.
 const STEPS = {
@@ -220,8 +218,8 @@ test("FacturaScripts runs on the library that the bundle was built with", async 
   expect(library).not.toBeNull();
   expect(library.file).toBe("/www/facturascripts/mysql-shim/src/Engine.php");
   expect(library.source).toEqual({
-    repository: "erseco/mysql-sqlite-bridge",
-    ref: expectedRef,
+    package: "@erseco/mysql-sqlite-bridge",
+    version: expectedVersion,
     sha256: library.sha256,
   });
   expect(library.statements).toBeGreaterThan(0);

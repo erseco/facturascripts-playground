@@ -241,12 +241,12 @@ instalaciones reales. No hay servidor: los datos estan en un fichero SQLite,
 `/persist/mutable/db/facturascripts.mysql.sqlite`. Los enlaces antiguos con `?db=mysql` siguen
 funcionando: el parametro ya no hace nada.
 
-- `scripts/fetch-mysql-sqlite-bridge.sh` instala con Composer la libreria
-  [MySQL SQLite Bridge](https://github.com/erseco/mysql-sqlite-bridge), en la version de
-  `mysql-sqlite-bridge/composer.lock`, y la deja en `/www/facturascripts/mysql-shim`.
+- `scripts/copy-mysql-sqlite-bridge.sh` copia la libreria
+  [MySQL SQLite Bridge](https://github.com/erseco/mysql-sqlite-bridge), que es el paquete npm
+  `@erseco/mysql-sqlite-bridge`, y la deja en `/www/facturascripts/mysql-shim`.
   Dependabot abre una PR con cada version nueva. Para usar una copia local:
   `MYSQL_SQLITE_BRIDGE_DIR=../mysql-sqlite-bridge make bundle`.
-- `/www/facturascripts/mysql-shim/SOURCE.json` dice que commit lleva un bundle, con una
+- `/www/facturascripts/mysql-shim/SOURCE.json` dice que version lleva un bundle, con una
   suma de comprobacion de los ficheros PHP de la libreria.
 - `mysqli.php`, de esa libreria, define la clase global `mysqli`, que PHP WASM no trae.
   El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
@@ -274,8 +274,7 @@ make bundle
 npx playwright test --browser=all tests/e2e/mysql-shim.spec.mjs
 ```
 
-En CI lo hace el job `mysql-shim` en las pull requests. Para probar ahi una rama de la
-libreria, pide `dev-<rama>` en `mysql-sqlite-bridge/`.
+En CI lo hace el job `mysql-shim` en las pull requests.
 
 ## Cuando debes actualizar docs
 
