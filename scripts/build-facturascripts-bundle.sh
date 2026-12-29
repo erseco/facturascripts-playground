@@ -31,8 +31,7 @@ perl -pi -e 's/return (Http::get\(self::(?:BUILDS|PLUGIN_LIST)_URL\)->setTimeout
 
 # The library that answers MySQL statements on SQLite, and the mysqli class that
 # puts it behind FacturaScripts' MySQL engine.
-"$SCRIPT_DIR/fetch-mysql-shim.sh" "$FS_STAGE/mysql-shim"
-cp "$REPO_DIR/php/mysqli.php" "$FS_STAGE/mysql-shim/mysqli.php"
+"$SCRIPT_DIR/fetch-mysql-sqlite-bridge.sh" "$FS_STAGE/mysql-shim"
 
 if [ -f "$FS_STAGE/composer.json" ]; then
   if command -v composer >/dev/null 2>&1; then

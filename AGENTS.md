@@ -48,7 +48,7 @@ extraction aligned. Generated output is under `assets/facturascripts/`,
   the release ZIP and `dev` is `master` of `NeoRazorX/facturascripts`. Local source
   overrides use `FS_REF` and `FS_REF_BRANCH`.
 - FacturaScripts runs its unmodified `MysqlEngine` through the global `mysqli` class of
-  `php/mysqli.php` and the bundled `mysql-shim` library. See
+  the bundled library, MySQL SQLite Bridge. See
   [docs/development.md](docs/development.md#base-de-datos).
 - `facturascripts-fs-journal:<scope>` persists mutable state; clean boot clears it.
   OPcache bytecode (`/internal/shared/opcache`) is not persisted: the bundle is

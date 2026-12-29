@@ -1,5 +1,5 @@
 {
-  "bundleVersion": "2026-build202604011706",
+  "bundleVersion": "2026.85-build202612290656",
   "defaultBlueprintUrl": "./assets/blueprints/default.blueprint.json",
   "addonProxyPath": "/__addon_proxy__",
   "addonProxyUrl": "https://zip-proxy.erseco.workers.dev/",
