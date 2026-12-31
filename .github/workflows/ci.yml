@@ -113,6 +113,10 @@ jobs:
           npx playwright test --browser=all tests/e2e/mysql-shim.spec.mjs
           npx playwright test tests/e2e/database.spec.mjs
 
+      - name: Run the console tests
+        if: ${{ !cancelled() }}
+        run: npx playwright test --browser=all tests/e2e/console.spec.mjs --output=test-results/console
+
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
