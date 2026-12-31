@@ -264,7 +264,7 @@ export function initFsdevConsole({ postToRemote, reloadSite }) {
       submit(els.input.value);
     } else if (event.key === "Tab" && !event.shiftKey && open) {
       event.preventDefault();
-      complete(matches[selected].name);
+      complete(matches.at(selected).name);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       hideSuggestions();
@@ -278,7 +278,7 @@ export function initFsdevConsole({ postToRemote, reloadSite }) {
           -1,
           Math.min(history.length - 1, historyIndex - step),
         );
-        els.input.value = history[historyIndex] ?? "";
+        els.input.value = historyIndex < 0 ? "" : history.at(historyIndex);
       }
     }
   }
@@ -360,5 +360,5 @@ function createElement(tag, className, text = "") {
 
 // Drop the empty lines around a table, but keep the spaces that align it.
 function trimLines(text = "") {
-  return text.replace(/^(?:[ \t]*\r?\n)+/u, "").trimEnd();
+  return text.replace(/^\s*\n/u, "").trimEnd();
 }

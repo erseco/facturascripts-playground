@@ -60,7 +60,7 @@ export function resolveFsdevCommand(line) {
   if (args[0] === "php") {
     args.shift();
   }
-  if (/^(?:.*\/)?fsdev$/u.test(args[0] ?? "")) {
+  if (args[0]?.split("/").at(-1) === "fsdev") {
     args.shift();
   }
 
@@ -120,7 +120,7 @@ export function parseCommandLine(line) {
   let current = null;
   let quote = null;
   for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
+    const char = text.charAt(i);
     const next = text[i + 1];
     if (quote) {
       if (char === quote) {

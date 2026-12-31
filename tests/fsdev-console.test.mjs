@@ -17,7 +17,9 @@ function open(t, { ready = true, commands = COMMANDS } = {}) {
   const win = new Window();
   t.after(() => win.happyDOM.close());
   const { document } = win;
-  document.body.innerHTML = BODY;
+  document.body.replaceChildren(
+    ...new win.DOMParser().parseFromString(BODY, "text/html").body.childNodes,
+  );
   const env = { win, document };
   globalThis.document = document;
   globalThis.window = { matchMedia: () => ({ matches: false }) };
