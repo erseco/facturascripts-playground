@@ -33,6 +33,9 @@ perl -pi -e 's/return (Http::get\(self::(?:BUILDS|PLUGIN_LIST)_URL\)->setTimeout
 # puts it behind FacturaScripts' MySQL engine.
 "$SCRIPT_DIR/copy-mysql-sqlite-bridge.sh" "$FS_STAGE/mysql-shim"
 
+# The command line of the console.
+"$SCRIPT_DIR/copy-fsdev.sh" "$FS_STAGE/fsdev"
+
 if [ -f "$FS_STAGE/composer.json" ]; then
   if command -v composer >/dev/null 2>&1; then
     composer install --working-dir="$FS_STAGE" --no-dev --prefer-dist --no-progress --no-interaction --ignore-platform-reqs >&2

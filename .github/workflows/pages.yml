@@ -135,6 +135,7 @@ jobs:
             assets/facturascripts/facturascripts-core-*.tar.zst > bundle-list.txt
           grep -q 'Core/Base/DataBase/MysqlEngine.php' bundle-list.txt
           grep -q 'mysql-shim/mysqli.php' bundle-list.txt
+          grep -q 'fsdev/vendor/autoload.php' bundle-list.txt
           rm -f bundle-list.txt
 
       - uses: actions/upload-artifact@v7

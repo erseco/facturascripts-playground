@@ -255,6 +255,22 @@ function bindShellCommands(scopeId, runtimeId) {
       phpWorker.postMessage({ kind: "flush-persistence" });
       return;
     }
+
+    if (message?.kind === "run-fsdev" && phpWorker) {
+      const { id, command } = message;
+      phpWorker.postMessage({ kind: "run-fsdev", id, command });
+      return;
+    }
+
+    if (message?.kind === "cancel-fsdev" && phpWorker) {
+      phpWorker.postMessage({ kind: "cancel-fsdev", id: message.id });
+      return;
+    }
+
+    if (message?.kind === "list-fsdev" && phpWorker) {
+      phpWorker.postMessage({ kind: "list-fsdev" });
+      return;
+    }
   });
 }
 

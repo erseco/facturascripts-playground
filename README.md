@@ -40,6 +40,12 @@ La configuracion base esta en [playground.config.json](playground.config.json).
 - Composer
 - Git
 
+## Consola
+
+El boton "Console" (Ctrl + acento grave) ejecuta comandos de
+[fsdev](https://github.com/elguitarraverde/fsdev), como `plugin:list`, contra el sitio
+abierto. Algunos comandos estan bloqueados. Consulta [la documentacion](docs/console.md).
+
 ## Comandos principales
 
 | Comando | Descripcion |

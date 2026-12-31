@@ -50,6 +50,7 @@ jobs:
         run: |
           node --check sw.js
           node --check src/shell/main.js
+          node --check src/shell/fsdev-console.js
           node --check src/remote/main.js
 
       - name: Run tests

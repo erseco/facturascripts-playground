@@ -6,6 +6,24 @@ are the way they are and avoid re-investigating solved problems.
 
 ---
 
+## fsdev console
+
+**Date:** 2026-12-31
+**Context:** The console of Omeka S Playground (ateeducacion/omeka-s-playground#323) and
+Nextcloud Playground (ateeducacion/nextcloud-playground#198), for FacturaScripts.
+**Decision:** run [fsdev](https://github.com/elguitarraverde/fsdev) in the PHP runtime of
+the site, in the request queue.
+
+- fsdev is part of the core bundle, with its own `vendor/`, at a fixed commit of the
+  branch `playground` of `erseco/fsdev`. It adds 1.9 MB before compression. There is no
+  PHAR of fsdev yet, and a separate download would need one.
+- `src/shared/fsdev-commands.js` lists the commands that run. The worker enforces it.
+- There is no isolated runtime: a command takes milliseconds, and there is no data to copy.
+- `plugin:enable` and `plugin:disable` last until the next reload, as in the Plugins page,
+  because `Plugins/` is not persisted.
+
+---
+
 ## Official FacturaScripts with MySQL as the only database
 
 **Date:** 2026-12-26

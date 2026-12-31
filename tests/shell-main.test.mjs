@@ -126,6 +126,7 @@ async function bootShell(options = {}) {
     routes = {},
     holdConfig = false,
     wait = true,
+    phone = false,
   } = options;
 
   const win = new Window({
@@ -154,6 +155,7 @@ async function bootShell(options = {}) {
   globalThis.window = {
     location,
     sessionStorage: win.sessionStorage,
+    matchMedia: () => ({ matches: phone }),
     history: {
       state: null,
       replaceState(_state, _title, url) {
@@ -1149,5 +1151,96 @@ describe("shell blueprint import/export and reset", () => {
       JSON.parse(shell.$("#blueprint-textarea").value).meta.title,
       "Kept",
     );
+  });
+});
+
+describe("fsdev console", () => {
+  function run(shell, command) {
+    shell.$("#console-input").value = command;
+    shell.click("#console-run");
+    return shell.posts.at(-1).message;
+  }
+
+  it("sends a command and shows its answer without logging it", async () => {
+    const shell = await bootShell();
+    await shell.booted();
+    const command = "plugin:enable private-1";
+    const message = run(shell, command);
+    assert.deepEqual(message, { kind: "run-fsdev", id: message.id, command });
+    const posts = shell.posts.length;
+    shell.emit({
+      kind: "fsdev-result",
+      id: message.id,
+      stdout: "private-2",
+      exitCode: 1,
+      changed: false,
+      durationMs: 140,
+    });
+    const output = shell.$("#console-output").textContent;
+    assert.match(output, /exit 1, 0\.1 s.*private-2/s);
+    assert.equal(shell.posts.length, posts);
+    assert.doesNotMatch(shell.logText(), /private-/);
+  });
+
+  it("reloads the current page after a change, with a GET and no hash", async () => {
+    const shell = await bootShell();
+    await shell.booted();
+    shell.emit({ kind: "navigate", path: "/EditCliente?code=1#x" });
+    // A failed background request of the page does not prevent the reload.
+    shell.emit({ kind: "error", detail: "fetch failed" });
+    const { id } = run(shell, "cache:clear");
+    shell.emit({ kind: "fsdev-result", id, exitCode: 0, changed: true });
+    assert.deepEqual(shell.posts.at(-1).message, {
+      kind: "navigate-site",
+      path: "/EditCliente?code=1",
+    });
+  });
+
+  it("ends the running command when the runtime restarts or is reset", async () => {
+    const shell = await bootShell();
+    await shell.booted();
+    const { id } = run(shell, "about");
+    shell.emit({ kind: "progress", title: "Restart", detail: "" });
+    assert.deepEqual(shell.posts.at(-1).message, { kind: "cancel-fsdev", id });
+    assert.equal(shell.$("#console-input").disabled, true);
+    await shell.booted();
+    assert.equal(shell.$("#console-input").disabled, false);
+    run(shell, "about");
+    shell.click("#reset-button");
+    assert.equal(shell.$("#console-input").disabled, true);
+    const output = shell.$("#console-output").textContent;
+    assert.equal(output.match(/Playground restarted/g).length, 2);
+  });
+
+  it("asks fsdev for its commands when the console opens", async () => {
+    const shell = await bootShell();
+    await shell.booted();
+    shell.click("#console-toggle-button");
+    assert.deepEqual(shell.posts.at(-1).message, { kind: "list-fsdev" });
+    shell.emit({
+      kind: "fsdev-commands",
+      commands: [{ name: "about", description: "Info", access: "read" }],
+    });
+    const input = shell.$("#console-input");
+    input.value = "ab";
+    input.dispatchEvent(new shell.win.Event("input"));
+    assert.equal(shell.$("#console-suggestions").children.length, 1);
+  });
+
+  it("makes room for the side panel on phones", async () => {
+    const shell = await bootShell({ phone: true });
+    await shell.booted();
+    const panel = shell.$("#side-panel").classList;
+    shell.click("#panel-toggle-button");
+    shell.click("#console-toggle-button");
+    // The console covers the open panel: the button brings the panel back.
+    shell.click("#panel-toggle-button");
+    assert.equal(shell.$("#console").hidden, true);
+    assert.equal(panel.contains("is-collapsed"), false);
+    // The console covers a closed panel: the button opens the panel.
+    shell.click("#panel-toggle-button");
+    shell.click("#console-toggle-button");
+    shell.click("#panel-toggle-button");
+    assert.equal(panel.contains("is-collapsed"), false);
   });
 });

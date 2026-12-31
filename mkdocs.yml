@@ -21,6 +21,7 @@ nav:
   - Getting started: getting-started.md
   - Playground model: wordpress-playground.md
   - blueprint.json: blueprint-json.md
+  - Consola fsdev: console.md
   - Development: development.md
   - Mutation testing: mutation-testing.md
   - Core bundle (tar.zst): streaming-tar-zst-core-bundle.md
