@@ -80,6 +80,10 @@ const STEPS = {
     ],
     ["SELECT 5.5 % 2", [["1.5"]]],
     [
+      "SELECT CONCAT(price, ' EUR') FROM mysql_shim_probe WHERE id = 1",
+      [["2.50 EUR"]],
+    ],
+    [
       "SELECT label FROM mysql_shim_probe ORDER BY label ASC",
       [["Álbum"], ["beta"], ["zebra"]],
     ],
