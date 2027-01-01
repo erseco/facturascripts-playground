@@ -416,6 +416,16 @@ async function rewriteScopedHtmlResponse(response, scope) {
   const html = await response.text();
   const headers = new Headers(response.headers);
   headers.delete("content-length");
+  // Firefox ignores the Refresh header on a saved form served by a worker.
+  // Follow only a local controller, as a GET, without repeating the POST.
+  if (scope.formPost && response.status === 200 && !html && !headers.has("location")) {
+    const target = headers.get("refresh")?.match(/^0;\s*(\S+)$/u)?.[1];
+    if (target && /^[a-z]\w*$/iu.test(target.split("?", 1)[0])) {
+      headers.delete("refresh");
+      headers.set("location", `${getScopedBasePath(scope.scopeId, scope.runtimeId)}/${target}`);
+      return new Response(null, { status: 303, headers });
+    }
+  }
 
   return new Response(rewriteHtmlDocument(html, scope), {
     status: response.status,
@@ -593,6 +603,7 @@ self.addEventListener("fetch", (event) => {
       runtimeId,
     });
     return rewriteScopedHtmlResponse(locationScopedResponse, {
+      formPost: event.request.mode === "navigate" && event.request.method === "POST",
       origin: url.origin,
       scopeId,
       runtimeId,

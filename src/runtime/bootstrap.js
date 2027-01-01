@@ -242,7 +242,14 @@ export async function bootstrapFacturaScripts({
 
   const existingState = await readPlaygroundState(php);
   const manifestVersion = `${manifestState.release || ""}:${manifestState.sha256 || ""}`;
-  const versionMatch = existingState?.manifestVersion === manifestVersion;
+  // Repacking the same release with a new bridge changes the archive hash.
+  const installedVersion = existingState?.manifestVersion;
+  const versionMatch =
+    installedVersion === manifestVersion ||
+    (manifestState.release &&
+      typeof installedVersion === "string" &&
+      installedVersion.startsWith(`${manifestState.release}:`) &&
+      (await php.analyzePath(PLAYGROUND_DB_PATH))?.exists);
   const skipInstall = versionMatch && !clean;
 
   if (
@@ -404,7 +411,8 @@ export async function bootstrapFacturaScripts({
     fsRoot: FS_ROOT,
     publish,
     config,
-    manifestVersion,
+    // Keep the installed site's blueprint key so edits survive a rebuild.
+    manifestVersion: skipInstall ? installedVersion : manifestVersion,
   });
 
   publish("Verifying all database tables.", 0.88);

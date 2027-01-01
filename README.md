@@ -108,7 +108,8 @@ Campos relevantes:
 - `locale`: locale por defecto, por ejemplo `es_ES`.
 - `timezone`: zona horaria por defecto.
 - `autologin`: inicia sesion automaticamente con el usuario admin.
-- `resetOnVersionMismatch`: limpia el estado persistido si cambia el bundle.
+- `resetOnVersionMismatch`: reinicia el sitio cuando cambia la versión de FacturaScripts.
+  Una actualización del puente MySQL en la misma versión conserva la base de datos.
 - `opcache`: activado por defecto (`true`). Activa la cache de bytecode de
   OPcache en PHP 8.1-8.4 (`?opcache=0` en la URL la desactiva y `?opcache=1` la
   activa para una sesion; la casilla «OPcache file cache» del panel Info hace

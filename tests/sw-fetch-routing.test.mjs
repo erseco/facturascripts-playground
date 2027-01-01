@@ -845,6 +845,52 @@ describe("sw.js under an app subpath", () => {
     assert.equal(lastBridgeRequest().url, `${ORIGIN}/Edit`);
   });
 
+  it("follows a saved form once, inside its scope, without submitting again", async () => {
+    await loadServiceWorker(`${ORIGIN}/fs-playground/`);
+    const base = "/fs-playground/playground/s1/php83";
+    const target = "EditFabricante?code=1&action=save-ok";
+    const submit = (
+      refresh,
+      {
+        method = "POST",
+        mode = "navigate",
+        body = "",
+        status = 200,
+        headers = {},
+      } = {},
+    ) => {
+      replyWith({
+        status,
+        headers: { "content-type": "text/html", refresh, ...headers },
+        body,
+      });
+      return dispatchFetch(
+        makeRequest(`${ORIGIN}${base}/EditFabricante`, { method, mode }),
+      );
+    };
+    const saved = await submit(`0; ${target}`);
+    assert.equal(saved.status, 303);
+    assert.equal(saved.headers.get("location"), `${base}/${target}`);
+    assert.equal(saved.headers.get("refresh"), null);
+    const list = await submit("0; ListFabricante");
+    assert.equal(list.headers.get("location"), `${base}/ListFabricante`);
+    for (const [value, options] of [
+      ["5; Edit"],
+      ["0; Edit/path?code=1"],
+      ["0; Edit?invalid value"],
+      ["0; /other"],
+      ["0; https://example.org/"],
+      ["0; Edit", { method: "GET" }],
+      ["0; Edit", { mode: "cors" }],
+      ["0; Edit", { status: 400 }],
+      ["0; Edit", { body: "Saved" }],
+      ["0; Edit", { headers: { location: "/List" } }],
+    ]) {
+      const response = await submit(value, options);
+      assert.equal(response.headers.get("refresh"), value);
+    }
+  });
+
   it("scopes, redirects and rewrites inside the base path", async () => {
     await loadServiceWorker(`${ORIGIN}/fs-playground/`);
     harness.fetchImpl = async (input) =>
