@@ -106,8 +106,11 @@ Service Worker (al activarse elimina las generaciones anteriores), al registro
 del usuario: desplegar invalida la cache de codigo sin borrar el sitio de quien
 visita.
 
-El Build ID identifica al Playground, nunca a la version de FacturaScripts que se
-ejecuta dentro — se muestran por separado.
+Al actualizar MySQL SQLite Bridge cambia la suma del paquete aunque la versión
+de FacturaScripts siga igual. En ese caso el arranque conserva el fichero
+`facturascripts.mysql.sqlite` y la clave del blueprint instalado. Así se vuelven
+a cargar los plugins sin sobrescribir los datos ni los ajustes del usuario.
+`resetOnVersionMismatch` sigue aplicándose al cambiar de versión de FacturaScripts.
 
 ## Bundles y fuente de FacturaScripts
 
@@ -256,13 +259,16 @@ funcionando: el parametro ya no hace nada.
 
 Limites:
 
-- Buscar (`LIKE`) y ordenar no distinguen mayusculas ni acentos. `=`, `IN` y las claves
-  unicas solo pasan por alto las mayusculas ASCII.
+- En las columnas de texto habituales, `LIKE`, `ORDER BY`, `GROUP BY` y `DISTINCT`
+  ignoran mayúsculas y acentos. Al comparar dos textos, `=`, `IN` y las claves
+  únicas solo ignoran las mayúsculas ASCII.
+- En un `SELECT`, `referencia = 1` encuentra los productos `0001`, `01` y `1`.
+  Usa `referencia = '1'` para buscar solo ese código y poder aprovechar el índice.
 - Solo existe la parte de `mysqli` que implementa la libreria: no hay sentencias
   preparadas (`prepare`) ni las funciones `mysqli_*`.
 
-El resto de diferencias con MySQL estan en el
-[documentacion de la libreria](https://github.com/erseco/mysql-sqlite-bridge/blob/main/docs/known-differences.md).
+Consulta las demás diferencias con MySQL en la
+[documentación de la librería](https://github.com/erseco/mysql-sqlite-bridge/blob/main/docs/known-differences.md).
 
 `tests/e2e/mysql-shim.spec.mjs` comprueba que FacturaScripts funciona con la libreria con
 la que se genero el bundle, y que una factura guarda los importes, los impuestos y el

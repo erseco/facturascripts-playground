@@ -26,6 +26,12 @@ const expectedVersion = process.env.MYSQL_SQLITE_BRIDGE_DIR
 const STEPS = {
   library: [["SELECT nombre FROM clientes", [["José Muñoz"]]]],
   barcodes: [
+    // A numeric lookup matches all three products. A quoted code selects one.
+    [
+      "SELECT referencia FROM productos WHERE referencia = 1 ORDER BY referencia",
+      [["0001"], ["01"], ["1"]],
+    ],
+    ["SELECT referencia FROM productos WHERE referencia = '1'", [["1"]]],
     ["UPDATE variantes SET codbarras = referencia", expect.any(Number)],
   ],
   invoice: [
