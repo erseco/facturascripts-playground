@@ -226,6 +226,24 @@ describe("console keyboard", () => {
     assert.equal(asked(), 2);
   });
 
+  it("keeps the line being typed when the arrows leave it", (t) => {
+    const c = open(t);
+    c.type("plugin:enable Draft");
+    c.key("ArrowUp");
+    c.key("ArrowDown");
+    assert.equal(c.input.value, "plugin:enable Draft");
+    c.answer(c.run("about").id);
+    c.type("plugin:enable Draft");
+    const seen = ["ArrowDown", "ArrowUp", "ArrowUp", "ArrowDown"];
+    assert.deepEqual(
+      seen.map((key) => {
+        c.key(key);
+        return c.input.value;
+      }),
+      ["plugin:enable Draft", "about", "about", "plugin:enable Draft"],
+    );
+  });
+
   it("moves through the history with the arrows", (t) => {
     const c = open(t);
     for (const command of ["site:list", "user:list", "user:list"]) {

@@ -74,6 +74,11 @@ test("runs fsdev against the open site", async ({ page, baseURL }) => {
   await run(page, "plugin:enable ConsoleProbe");
   expect(await plugins()).toEqual([{ name: "ConsoleProbe", enabled: true }]);
 
+  for (const command of ["plugins:disable", "plugins:enable"]) {
+    await expect(await run(page, command)).toContainText("exit 0");
+  }
+  expect(await plugins()).toEqual([{ name: "ConsoleProbe", enabled: true }]);
+
   // The arguments reach fsdev as they were typed.
   const unknown = await run(page, "plugin:enable 'a $b {${print(1)}}'");
   await expect(unknown).toHaveClass(/is-error/);

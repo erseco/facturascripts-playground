@@ -775,6 +775,28 @@ describe("php-worker request pipeline", () => {
       assert.equal(runtimes.length, booted);
     });
 
+    it("finishes a change of plugins in a second run", async () => {
+      const scripts = [];
+      h.run = async (script) => {
+        scripts.push(script);
+        return succeed();
+      };
+      assert.equal((await fsdev("plugins:disable")).changed, true);
+      assert.equal(scripts.length, 2);
+      assert.match(scripts[1], /deploy/);
+
+      h.run = async (script) => {
+        if (script.includes("ApplicationFactory")) return succeed();
+        throw Object.assign(new Error("PHP.run() failed: unreachable"), {
+          response: { text: "", errors: "no cache", exitCode: 255 },
+        });
+      };
+      const failed = await fsdev("plugin:enable A");
+      assert.equal(failed.exitCode, 255);
+      assert.match(failed.stderr, /no cache/);
+      assert.equal(failed.changed, false);
+    });
+
     it("lists the commands of fsdev", async () => {
       h.run = async () => ({
         text: '{"commands":[{"name":"about","description":"Info"}]}',
@@ -821,16 +843,24 @@ describe("php-worker request pipeline", () => {
       const id = start("cache:clear");
       dispatchSelf({ kind: "cancel-fsdev", id: "another" });
       dispatchSelf({ kind: "cancel-fsdev", id });
+      assert.equal((await resultOf(id)).stderr, "Cancelled.");
+      // The next command does not have to wait for its turn in the queue.
+      h.run = succeed;
+      const next = start("about");
       release();
       await waiting;
-      assert.equal((await resultOf(id)).stderr, "Cancelled.");
+      assert.equal((await resultOf(next)).stdout, "out");
       h.handle = async () => new Response("ok");
     });
 
     it("starts a new runtime when a command crashes PHP", async () => {
-      // Commands count as signs of a healthy runtime.
+      // Soon after the start too: at most one command since the last crash.
       h.run = succeed;
-      for (let i = 0; i < 10; i += 1) await fsdev("about");
+      await fsdev("about");
+      h.run = crash;
+      await fsdev("about");
+      h.run = succeed;
+      await fsdev("about");
       const booted = runtimes.length;
       h.run = crash;
       const crashed = await fsdev("plugin:enable private-9");
@@ -854,6 +884,13 @@ describe("php-worker request pipeline", () => {
           ),
         "recovery failure",
       );
+      // The progress of the boot locks the toolbar until "ready" or "error".
+      const mark = shell.length;
+      assert.match((await fsdev("about")).stderr, /no memory/);
+      const last = shellSince(mark).findLast((m) =>
+        ["progress", "error"].includes(m.kind),
+      );
+      assert.equal(last.kind, "error");
       h.refreshError = null;
       h.run = succeed;
       assert.equal((await fsdev("about")).exitCode, 0);

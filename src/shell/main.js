@@ -341,11 +341,17 @@ function navigateWithinRuntime(path) {
 }
 
 // Load the page of the site again, with a GET. Without the hash: a URL that
-// only adds one would scroll instead of loading.
+// only adds one would scroll instead of loading. And without the action: the
+// links that enable a plugin, for example, are addresses, and loading one again
+// would undo the command.
 function reloadSitePage() {
+  const [path, query = ""] = currentPath.split("#")[0].split("?");
+  const params = new URLSearchParams(query);
+  params.delete("action");
+  params.delete("multireqtoken");
   return postToRemote({
     kind: "navigate-site",
-    path: currentPath.split("#")[0],
+    path: params.size > 0 ? `${path}?${params}` : path,
   });
 }
 

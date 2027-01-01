@@ -18,7 +18,8 @@ app:reconstruir
   historial y Escape cierra las sugerencias.
 - Ctrl + acento grave funciona si el foco esta fuera de la pagina del sitio.
 - Cuando un comando marcado con "changes the site" termina con codigo 0, se recarga la
-  pagina del sitio.
+  pagina del sitio. Si su direccion lleva una accion, como la de activar un plugin,
+  se recarga sin ella para no repetirla.
 - No hay shell: las comillas y la barra invertida funcionan, pero `|`, `;`, `>` y `$()`
   son texto normal.
 - El historial y la salida solo estan en memoria, y se borran al recargar.
@@ -46,6 +47,11 @@ El shell manda `run-fsdev` con un ID al worker PHP a traves de `remote.html`, y 
 contesta en el canal del shell con `fsdev-result`. El worker aplica la lista de comandos
 permitidos, espera su turno en la cola de peticiones y ejecuta fsdev en el PHP del sitio.
 Las sugerencias salen de `fsdev list --format=json`.
+
+Despues de activar o desactivar plugins, el worker borra la cache de FacturaScripts en otra
+ejecucion de PHP, como hace la pagina de plugins. Con `plugins:enable` y `plugins:disable`
+tambien reconstruye `Dinamic` y el menu: dentro del comando, PHP conserva las paginas de
+los plugins que encontro al empezar.
 
 La consola viene de la de
 [Nextcloud Playground](https://github.com/ateeducacion/nextcloud-playground/pull/198).

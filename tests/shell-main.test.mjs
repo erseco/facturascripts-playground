@@ -1196,6 +1196,20 @@ describe("fsdev console", () => {
     });
   });
 
+  it("does not repeat the action of the address, which could undo the command", async () => {
+    const shell = await bootShell();
+    await shell.booted();
+    for (const [address, path] of [
+      ["/AdminPlugins?action=disable&multireqtoken=a%7Cb", "/AdminPlugins"],
+      ["/EditCliente?code=1&action=delete", "/EditCliente?code=1"],
+    ]) {
+      shell.emit({ kind: "navigate", path: address });
+      const { id } = run(shell, "plugin:enable A");
+      shell.emit({ kind: "fsdev-result", id, exitCode: 0, changed: true });
+      assert.equal(shell.posts.at(-1).message.path, path);
+    }
+  });
+
   it("ends the running command when the runtime restarts or is reset", async () => {
     const shell = await bootShell();
     await shell.booted();

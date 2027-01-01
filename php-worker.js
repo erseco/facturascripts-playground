@@ -17,7 +17,10 @@ import {
   bootstrapFacturaScripts,
   startCoreArchivePrefetch,
 } from "./src/runtime/bootstrap.js";
-import { buildFsdevScript } from "./src/runtime/fsdev-script.js";
+import {
+  buildAfterPluginsScript,
+  buildFsdevScript,
+} from "./src/runtime/fsdev-script.js";
 import { createPhpRuntime } from "./src/runtime/php-loader.js";
 import { fetchManifest } from "./src/runtime/manifest.js";
 import {
@@ -106,15 +109,20 @@ function buildLoadingResponse(message, status = 503) {
 }
 
 /**
- * Rotate the runtime after a fatal crash, unless a guard declines it.
+ * Rotate the runtime after a fatal crash, unless a guard declines it. `force`
+ * skips the minimum of requests: a command that the user typed does not run
+ * again by itself, so it cannot start a loop.
  *
  * @returns {string|null} null when restarted, otherwise why it was declined.
  */
-function resetRuntime(reason) {
+function resetRuntime(reason, force = false) {
   let declined = null;
   if (reactiveRestartCount >= MAX_REACTIVE_RESTARTS) {
     declined = `Runtime restart limit reached (${reactiveRestartCount}/${MAX_REACTIVE_RESTARTS}).`;
-  } else if (requestCount + fsdevCount < MIN_REQUESTS_BEFORE_RESTART) {
+  } else if (
+    !force &&
+    requestCount + fsdevCount < MIN_REQUESTS_BEFORE_RESTART
+  ) {
     declined = `Runtime not restarted: it crashed after only ${requestCount} requests (minimum ${MIN_REQUESTS_BEFORE_RESTART}), likely a fundamental bug.`;
   }
   if (declined) {
@@ -143,7 +151,7 @@ function resetRuntime(reason) {
 
 // Save what can be saved of a crashed runtime and drop it. Returns what
 // resetRuntime() does.
-async function rotateAfterCrash(error) {
+async function rotateAfterCrash(error, force) {
   try {
     const currentState = await runtimeStatePromise;
     if (currentState?.php?._php) {
@@ -155,7 +163,7 @@ async function rotateAfterCrash(error) {
       detail: `[runtime] snapshot hydration failed: ${hydrateErr.message}`,
     });
   }
-  return resetRuntime(`fatal WASM error: ${error.message}`);
+  return resetRuntime(`fatal WASM error: ${error.message}`, force);
 }
 
 async function getRuntimeState() {
@@ -526,21 +534,32 @@ async function runFsdev({ id, command }) {
     return;
   }
 
-  const job = { id, cancelled: false };
-  activeFsdev = job;
   const finish = (result) => {
+    // Already answered: it was cancelled.
+    if (activeFsdev !== job) {
+      return;
+    }
     activeFsdev = null;
     reply(result);
   };
+  const job = { id, finish };
+  activeFsdev = job;
   await enqueueFsdev(async () => {
-    const { php } = await getRuntimeState();
+    const { php } = await getConsoleRuntimeState();
     // The shell gives up on a command when the runtime restarts before it.
-    if (job.cancelled) {
-      finish({ stderr: "Cancelled." });
+    if (activeFsdev !== job) {
       return;
     }
     const startedAt = performance.now();
     const result = await executeFsdev(php, resolved.argv);
+    const after = buildAfterPluginsScript(resolved.argv[1]);
+    if (after) {
+      const { stderr, exitCode } = await executeScript(php, after);
+      if (result.exitCode === 0 && exitCode !== 0) {
+        result.stderr += `\n${stderr}`;
+        result.exitCode = exitCode;
+      }
+    }
     const changed = resolved.access === "write" && result.exitCode === 0;
     finish({
       ...result,
@@ -552,24 +571,36 @@ async function runFsdev({ id, command }) {
 
 async function listFsdevCommands() {
   await enqueueFsdev(async () => {
-    const { php } = await getRuntimeState();
+    const { php } = await getConsoleRuntimeState();
     await postFsdevCommands(php);
   });
 }
 
+// The progress of a boot locks the shell until "ready" or "error", and only the
+// requests of a page report their errors.
+async function getConsoleRuntimeState() {
+  try {
+    return await getRuntimeState();
+  } catch (error) {
+    postShell({ kind: "error", detail: formatErrorDetail(error) });
+    throw error;
+  }
+}
+
 // Take a turn in the request queue, so that no page runs at the same time. A
-// failure must not break the queue, and a crash starts a new runtime.
-function enqueueFsdev(task, onError = () => {}) {
+// failure must not break the queue, and a crash starts a new runtime. Without
+// `onError` it is the list, which the shell asks for after every start.
+function enqueueFsdev(task, onError) {
   const turn = requestQueue.then(async () => {
     try {
       await task();
     } catch (error) {
-      onError({
+      onError?.({
         stderr: `The command could not run: ${error?.message || error}`,
       });
       if (
         isFatalWasmError(error) &&
-        (await rotateAfterCrash(error)) === null
+        (await rotateAfterCrash(error, Boolean(onError))) === null
       ) {
         await getRuntimeState();
       }
@@ -584,10 +615,14 @@ function enqueueFsdev(task, onError = () => {}) {
   return requestQueue;
 }
 
-async function executeFsdev(php, argv) {
+function executeFsdev(php, argv) {
+  return executeScript(php, buildFsdevScript(argv));
+}
+
+async function executeScript(php, script) {
   let response;
   try {
-    response = await php.run(buildFsdevScript(argv));
+    response = await php.run(script);
   } catch (error) {
     // php.run() also throws when the exit code is not 0.
     if (!error?.response) {
@@ -630,7 +665,7 @@ function installMessageListener() {
 
     if (data?.kind === "cancel-fsdev") {
       if (activeFsdev?.id === data.id) {
-        activeFsdev.cancelled = true;
+        activeFsdev.finish({ stderr: "Cancelled." });
       }
       return;
     }
