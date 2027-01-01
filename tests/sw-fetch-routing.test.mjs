@@ -872,8 +872,12 @@ describe("sw.js under an app subpath", () => {
     assert.equal(saved.status, 303);
     assert.equal(saved.headers.get("location"), `${base}/${target}`);
     assert.equal(saved.headers.get("refresh"), null);
+    const list = await submit("0; ListFabricante");
+    assert.equal(list.headers.get("location"), `${base}/ListFabricante`);
     for (const [value, options] of [
       ["5; Edit"],
+      ["0; Edit/path?code=1"],
+      ["0; Edit?invalid value"],
       ["0; /other"],
       ["0; https://example.org/"],
       ["0; Edit", { method: "GET" }],
