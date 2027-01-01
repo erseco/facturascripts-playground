@@ -173,6 +173,29 @@ describe("bootstrapFacturaScripts", () => {
     assert.equal(fetched.length, 0, "prefetched archive reused");
   });
 
+  it("keeps the database and blueprint when a release is repackaged", async () => {
+    const php = createFakePhp();
+    const boot = (sha256) =>
+      run(php, {
+        corePrefetch: Promise.resolve({
+          manifest: { ...MANIFEST, bundle: { ...MANIFEST.bundle, sha256 } },
+          bytes: BUNDLE,
+        }),
+      });
+    await boot("a".repeat(64));
+    const saved = new Uint8Array([42]);
+    php.files.set(PLAYGROUND_DB_PATH, saved);
+    php.requests.length = 0;
+    const { messages } = await boot("b".repeat(64));
+    assert.equal(php.files.get(PLAYGROUND_DB_PATH), saved);
+    assert.ok(!php.requests.includes("/_playground_wizard.php"));
+    assert.ok(
+      messages.includes(
+        "Demo seed and settings already match persisted state.",
+      ),
+    );
+  });
+
   it("wipes the database and state on a clean boot", async () => {
     const php = createFakePhp();
     await run(php);
@@ -181,6 +204,19 @@ describe("bootstrapFacturaScripts", () => {
     assert.ok(messages.includes("Cleaning previous state."));
     assert.ok(php.unlinked.includes(PLAYGROUND_DB_PATH));
     assert.ok(php.unlinked.includes(PLAYGROUND_CONFIG_PATH));
+    assert.ok(php.requests.includes("/_playground_wizard.php"));
+  });
+
+  it("runs setup if the same release has only the retired SQLite database", async () => {
+    const php = createFakePhp();
+    php.files.set(OLD_DB_PATH, new Uint8Array([1]));
+    php.files.set(
+      PLAYGROUND_CONFIG_PATH,
+      new TextEncoder().encode(
+        JSON.stringify({ manifestVersion: "2025.1:previous" }),
+      ),
+    );
+    await run(php);
     assert.ok(php.requests.includes("/_playground_wizard.php"));
   });
 
@@ -196,8 +232,11 @@ describe("bootstrapFacturaScripts", () => {
       const php = createFakePhp();
       php.files.set(
         PLAYGROUND_CONFIG_PATH,
-        new TextEncoder().encode(JSON.stringify({ manifestVersion: "old:" })),
+        new TextEncoder().encode(
+          JSON.stringify({ manifestVersion: "2025.10:old" }),
+        ),
       );
+      php.files.set(PLAYGROUND_DB_PATH, new Uint8Array([42]));
       return php;
     };
     const resetting = await run(stale());
