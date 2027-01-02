@@ -24,7 +24,29 @@ const expectedVersion = process.env.MYSQL_SQLITE_BRIDGE_DIR
 
 // What each step runs, next to the answers of MySQL 8.4.
 const STEPS = {
-  library: [["SELECT nombre FROM clientes", [["José Muñoz"]]]],
+  library: [
+    [
+      "SELECT nombre FROM clientes WHERE nombre = 'jose munoz'",
+      [["José Muñoz"]],
+    ],
+  ],
+  references: [
+    [
+      "UPDATE productos SET referencia = 'CAFÉ-01' WHERE referencia = '0001'",
+      1,
+    ],
+    [
+      "UPDATE productos SET referencia = 'cafe-01' WHERE referencia = '01'",
+      { error: 1062 },
+    ],
+  ],
+  savedReferences: [
+    [
+      "SELECT referencia FROM productos WHERE referencia = 'cafe-01'",
+      [["CAFÉ-01"]],
+    ],
+    ["SELECT referencia FROM productos WHERE referencia = '01'", [["01"]]],
+  ],
   barcodes: [
     // A numeric lookup matches all three products. A quoted code selects one.
     [
@@ -234,6 +256,18 @@ test("FacturaScripts runs on the library that the bundle was built with", async 
   });
   expect(library.statements).toBeGreaterThan(0);
   expect(answers).toEqual(STEPS.library.map(([, answer]) => answer));
+});
+
+test("editing a product cannot duplicate a reference without its accent", async ({
+  page,
+  baseURL,
+}) => {
+  await boot(page, baseURL);
+  await expectAnswers(page, "references");
+  await storeNow(page);
+  await page.reload({ waitUntil: "commit" });
+  await waitForCustomers(page);
+  await expectAnswers(page, "savedReferences");
 });
 
 test("an invoice has the lines, taxes and accounting entry that MySQL gives", async ({

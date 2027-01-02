@@ -63,6 +63,14 @@ require_once '${FS_ROOT}/config.php';
 require_once '${FS_ROOT}/vendor/autoload.php';
 use FacturaScripts\\Core\\Base\\DataBase;
 use FacturaScripts\\Core\\Plugins;
+if (filesize(FS_DB_HOST) > 0) {
+    try {
+        MysqlSqliteBridge\\Engine::open(FS_DB_HOST, ['database' => FS_DB_NAME] + mysqli::$options)
+            ->migrateCollations(atomic: true);
+    } catch (MysqlSqliteBridge\\QueryException $e) {
+        echo "COLLATIONS_" . $e->errno . " ";
+    }
+}
 $db = new DataBase();
 $db->connect();
 Plugins::deploy(true, true);
@@ -350,6 +358,15 @@ export async function bootstrapFacturaScripts({
   } catch {}
   if (!installText.includes("INSTALL_OK")) {
     throw new Error(`FacturaScripts deploy failed:\n${installText}`);
+  }
+
+  if (installText.includes("COLLATIONS_")) {
+    publish(
+      installText.includes("COLLATIONS_1062")
+        ? "[warning] Two keys would be duplicates under MySQL text comparison. Both were kept. Edit one of the duplicate values and reload to retry."
+        : "[warning] Could not update text comparisons. Existing tables kept their original settings.",
+      0.6,
+    );
   }
 
   if (!skipInstall) {

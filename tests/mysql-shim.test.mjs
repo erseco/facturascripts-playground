@@ -13,6 +13,7 @@ describe("database", () => {
     assert.ok(
       prepend.startsWith(`<?php\nrequire_once '${MYSQLI_SHIM_PATH}';\n`),
     );
+    assert.ok(prepend.includes("mysqli::$options['mysql_collations'] = true;"));
     assert.ok(prepend.includes(`touch('${PLAYGROUND_DB_PATH}')`));
     // fs-persistence recognises the rollback journal by this suffix.
     assert.match(PLAYGROUND_DB_PATH, /\.sqlite$/u);

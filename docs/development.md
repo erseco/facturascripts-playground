@@ -254,6 +254,12 @@ funcionando: el parametro ya no hace nada.
 - `mysqli.php`, de esa libreria, define la clase global `mysqli`, que PHP WASM no trae.
   El prepend de PHP la carga en cada peticion. Recibe la ruta del fichero
   como host (`FS_DB_HOST`).
+- El prepend activa `mysql_collations`. La clave única de productos considera
+  equivalentes `CAFÉ-01` y `cafe-01`. Al arrancar, antes del despliegue, las
+  tablas guardadas se migran en una sola transacción. Si dos claves entran
+  en conflicto se conservan ambas filas y las reglas de comparación anteriores.
+  Revisa el aviso del registro, cambia una de las referencias y recarga para
+  reintentar la migración.
 - Los `INSERT` de mas de 32 KB se ejecutan por tandas: analizar entera la semilla de
   ciudades agotaba los 256 MB de PHP 8.1.
 
