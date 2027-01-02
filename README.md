@@ -1,20 +1,25 @@
 # FacturaScripts Playground
 
+[![Tests](https://github.com/erseco/facturascripts-playground/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erseco/facturascripts-playground/actions/workflows/ci.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/erseco/facturascripts-playground/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-playground)
 
 > FacturaScripts en el navegador con WebAssembly y sin servidor tradicional.
-
-FacturaScripts Playground ejecuta una instancia completa de [FacturaScripts](https://facturascripts.com) dentro del navegador usando [`@php-wasm/web`](https://www.npmjs.com/package/@php-wasm/web). El core se monta como bundle readonly y el estado mutable se guarda en el almacenamiento del navegador.
-
-[FacturaScripts](https://facturascripts.com/) | [Documentacion oficial](https://facturascripts.com/ayuda) | [Codigo fuente de FacturaScripts](https://github.com/NeoRazorX/facturascripts)
-
-![Captura de FacturaScripts Playground](https://raw.githubusercontent.com/erseco/facturascripts-playground/main/.github/screenshot.png)
 
 <p align="center">
   <a href="https://facturascripts-playground.pages.dev/" target="_blank" rel="noopener noreferrer">
     <img src="assets/playground-preview-button.svg" alt="Try on FacturaScripts Playground" width="224">
   </a>
 </p>
+
+[FacturaScripts](https://facturascripts.com/) | [Documentacion oficial](https://facturascripts.com/ayuda) | [Codigo fuente de FacturaScripts](https://github.com/NeoRazorX/facturascripts)
+
+<p align="center">
+  <a href="https://erseco.github.io/facturascripts-playground/">
+    <img src=".github/screenshot.png" alt="FacturaScripts Playground con el panel lateral abierto" width="800">
+  </a>
+</p>
+
+FacturaScripts Playground ejecuta una instancia completa de [FacturaScripts](https://facturascripts.com) dentro del navegador usando [`@php-wasm/web`](https://www.npmjs.com/package/@php-wasm/web). El core se monta como bundle readonly y el estado mutable se guarda en el almacenamiento del navegador.
 
 ## Inicio rapido
 
