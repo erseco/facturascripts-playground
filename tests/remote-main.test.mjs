@@ -540,10 +540,16 @@ describe("remote host commands and navigation", () => {
 
     postFromShell({ kind: "capture-phpinfo" });
     postFromShell({ kind: "flush-persistence" });
+    postFromShell({ kind: "run-fsdev", id: "f1", command: "about", x: 1 });
+    postFromShell({ kind: "cancel-fsdev", id: "f1" });
+    postFromShell({ kind: "list-fsdev" });
     postFromShell({ kind: "unknown" });
     assert.deepEqual(worker.posted.slice(1), [
       { kind: "capture-phpinfo" },
       { kind: "flush-persistence" },
+      { kind: "run-fsdev", id: "f1", command: "about" },
+      { kind: "cancel-fsdev", id: "f1" },
+      { kind: "list-fsdev" },
     ]);
 
     postFromShell(

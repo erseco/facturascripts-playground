@@ -3,6 +3,10 @@ import {
   loadPlaygroundConfig,
 } from "./src/shared/config.js";
 import {
+  parseFsdevCommandList,
+  resolveFsdevCommand,
+} from "./src/shared/fsdev-commands.js";
+import {
   createPhpBridgeChannel,
   createShellChannel,
   escapeHtml,
@@ -13,6 +17,10 @@ import {
   bootstrapFacturaScripts,
   startCoreArchivePrefetch,
 } from "./src/runtime/bootstrap.js";
+import {
+  buildAfterPluginsScript,
+  buildFsdevScript,
+} from "./src/runtime/fsdev-script.js";
 import { createPhpRuntime } from "./src/runtime/php-loader.js";
 import { fetchManifest } from "./src/runtime/manifest.js";
 import {
@@ -43,7 +51,12 @@ let forceCleanBoot = false;
 const MAX_REACTIVE_RESTARTS = 20;
 const MIN_REQUESTS_BEFORE_RESTART = 10;
 const RUNTIME_HIGH_WATERMARK_REQUESTS = 1500;
+// The console command that waits or runs: { id, cancelled }.
+let activeFsdev = null;
 let requestCount = 0;
+// Commands that ended since the last restart. Apart from the pages, which have
+// a warning at an exact count.
+let fsdevCount = 0;
 let reactiveRestartCount = 0;
 
 let snapshot = null;
@@ -96,15 +109,20 @@ function buildLoadingResponse(message, status = 503) {
 }
 
 /**
- * Rotate the runtime after a fatal crash, unless a guard declines it.
+ * Rotate the runtime after a fatal crash, unless a guard declines it. `force`
+ * skips the minimum of requests: a command that the user typed does not run
+ * again by itself, so it cannot start a loop.
  *
  * @returns {string|null} null when restarted, otherwise why it was declined.
  */
-function resetRuntime(reason) {
+function resetRuntime(reason, force = false) {
   let declined = null;
   if (reactiveRestartCount >= MAX_REACTIVE_RESTARTS) {
     declined = `Runtime restart limit reached (${reactiveRestartCount}/${MAX_REACTIVE_RESTARTS}).`;
-  } else if (requestCount < MIN_REQUESTS_BEFORE_RESTART) {
+  } else if (
+    !force &&
+    requestCount + fsdevCount < MIN_REQUESTS_BEFORE_RESTART
+  ) {
     declined = `Runtime not restarted: it crashed after only ${requestCount} requests (minimum ${MIN_REQUESTS_BEFORE_RESTART}), likely a fundamental bug.`;
   }
   if (declined) {
@@ -117,6 +135,7 @@ function resetRuntime(reason) {
 
   reactiveRestartCount += 1;
   requestCount = 0;
+  fsdevCount = 0;
   runtimeStatePromise = null;
   readyState = null;
 
@@ -128,6 +147,23 @@ function resetRuntime(reason) {
   });
 
   return null;
+}
+
+// Save what can be saved of a crashed runtime and drop it. Returns what
+// resetRuntime() does.
+async function rotateAfterCrash(error, force) {
+  try {
+    const currentState = await runtimeStatePromise;
+    if (currentState?.php?._php) {
+      await snapshot.hydrate(currentState.php);
+    }
+  } catch (hydrateErr) {
+    postShell({
+      kind: "error",
+      detail: `[runtime] snapshot hydration failed: ${hydrateErr.message}`,
+    });
+  }
+  return resetRuntime(`fatal WASM error: ${error.message}`, force);
 }
 
 async function getRuntimeState() {
@@ -369,19 +405,7 @@ function installBridgeListener() {
         }
 
         // --- Fatal WASM error path ---
-        try {
-          const currentState = await runtimeStatePromise;
-          if (currentState?.php?._php) {
-            await snapshot.hydrate(currentState.php);
-          }
-        } catch (hydrateErr) {
-          postShell({
-            kind: "error",
-            detail: `[runtime] snapshot hydration failed: ${hydrateErr.message}`,
-          });
-        }
-
-        const declined = resetRuntime(`fatal WASM error: ${error.message}`);
+        const declined = await rotateAfterCrash(error);
         const didReset = declined === null;
         const canReplay = isSafeToReplay(data.request);
 
@@ -484,6 +508,142 @@ async function flushPersistenceForShell() {
   postShell({ kind: "persistence-flushed", detail });
 }
 
+// Run a line typed in the console and answer once with "fsdev-result". Nothing
+// here may log the command or its output: they can contain private data.
+async function runFsdev({ id, command }) {
+  const reply = (result) =>
+    postShell({
+      kind: "fsdev-result",
+      id,
+      stdout: "",
+      stderr: "",
+      exitCode: null,
+      blocked: false,
+      changed: false,
+      durationMs: 0,
+      ...result,
+    });
+
+  const resolved = resolveFsdevCommand(command);
+  if (resolved.result) {
+    reply(resolved.result);
+    return;
+  }
+  if (activeFsdev) {
+    reply({ stderr: "Another command is still running." });
+    return;
+  }
+
+  const finish = (result) => {
+    // Already answered: it was cancelled.
+    if (activeFsdev !== job) {
+      return;
+    }
+    activeFsdev = null;
+    reply(result);
+  };
+  const job = { id, finish };
+  activeFsdev = job;
+  await enqueueFsdev(async () => {
+    const { php } = await getConsoleRuntimeState();
+    // The shell gives up on a command when the runtime restarts before it.
+    if (activeFsdev !== job) {
+      return;
+    }
+    const startedAt = performance.now();
+    const result = await executeFsdev(php, resolved.argv);
+    const after = buildAfterPluginsScript(resolved.argv[1]);
+    if (after) {
+      const { stderr, exitCode } = await executeScript(php, after);
+      if (result.exitCode === 0 && exitCode !== 0) {
+        result.stderr += `\n${stderr}`;
+        result.exitCode = exitCode;
+      }
+    }
+    const changed = resolved.access === "write" && result.exitCode === 0;
+    finish({
+      ...result,
+      changed,
+      durationMs: Math.round(performance.now() - startedAt),
+    });
+  }, finish);
+}
+
+async function listFsdevCommands() {
+  await enqueueFsdev(async () => {
+    const { php } = await getConsoleRuntimeState();
+    await postFsdevCommands(php);
+  });
+}
+
+// The progress of a boot locks the shell until "ready" or "error", and only the
+// requests of a page report their errors.
+async function getConsoleRuntimeState() {
+  try {
+    return await getRuntimeState();
+  } catch (error) {
+    postShell({ kind: "error", detail: formatErrorDetail(error) });
+    throw error;
+  }
+}
+
+// Take a turn in the request queue, so that no page runs at the same time. A
+// failure must not break the queue, and a crash starts a new runtime. Without
+// `onError` it is the list, which the shell asks for after every start.
+function enqueueFsdev(task, onError) {
+  const turn = requestQueue.then(async () => {
+    try {
+      await task();
+    } catch (error) {
+      onError?.({
+        stderr: `The command could not run: ${error?.message || error}`,
+      });
+      if (
+        isFatalWasmError(error) &&
+        (await rotateAfterCrash(error, Boolean(onError))) === null
+      ) {
+        await getRuntimeState();
+      }
+    }
+  });
+  requestQueue = turn.catch((error) => {
+    postShell({
+      kind: "error",
+      detail: `Runtime recovery failed: ${formatErrorDetail(error)}`,
+    });
+  });
+  return requestQueue;
+}
+
+function executeFsdev(php, argv) {
+  return executeScript(php, buildFsdevScript(argv));
+}
+
+async function executeScript(php, script) {
+  let response;
+  try {
+    response = await php.run(script);
+  } catch (error) {
+    // php.run() also throws when the exit code is not 0.
+    if (!error?.response) {
+      throw error;
+    }
+    response = error.response;
+  }
+  fsdevCount += 1;
+  return {
+    stdout: response.text || "",
+    stderr: response.errors || "",
+    exitCode: response.exitCode ?? 0,
+  };
+}
+
+async function postFsdevCommands(php) {
+  const { argv } = resolveFsdevCommand("list --format=json");
+  const { stdout } = await executeFsdev(php, argv);
+  postShell({ kind: "fsdev-commands", commands: parseFsdevCommandList(stdout) });
+}
+
 function installMessageListener() {
   self.addEventListener("message", (event) => {
     const data = event.data;
@@ -495,6 +655,23 @@ function installMessageListener() {
 
     if (data?.kind === "flush-persistence") {
       void flushPersistenceForShell();
+      return;
+    }
+
+    if (data?.kind === "run-fsdev") {
+      void runFsdev(data);
+      return;
+    }
+
+    if (data?.kind === "cancel-fsdev") {
+      if (activeFsdev?.id === data.id) {
+        activeFsdev.finish({ stderr: "Cancelled." });
+      }
+      return;
+    }
+
+    if (data?.kind === "list-fsdev") {
+      void listFsdevCommands();
       return;
     }
 

@@ -718,6 +718,190 @@ describe("php-worker request pipeline", () => {
     assert.equal(trace.length, 1);
   });
 
+  describe("console commands", () => {
+    const succeed = async () => ({ text: "out", errors: "", exitCode: 0 });
+    const crash = async () => {
+      throw fatal();
+    };
+    let count = 0;
+    const start = (command) => {
+      const id = `f${++count}`;
+      dispatchSelf({ kind: "run-fsdev", id, command });
+      return id;
+    };
+    const resultOf = (id) =>
+      until(
+        () => shell.find((m) => m.kind === "fsdev-result" && m.id === id),
+        `result of ${id}`,
+      );
+    const fsdev = (command) => resultOf(start(command));
+    const page = () => send({ url: "https://example.test/page" });
+
+    it("answers what needs no PHP without starting it", async () => {
+      h.run = () => assert.fail("must not run PHP");
+      const blocked = await fsdev("db:wipe -c config.php");
+      assert.equal(blocked.blocked, true);
+      assert.equal(blocked.exitCode, null);
+      assert.match((await fsdev('cache:clear "x')).stderr, /not closed/);
+    });
+
+    it("runs a command in the runtime of the site", async () => {
+      const scripts = [];
+      h.run = async (script) => {
+        scripts.push(script);
+        return succeed();
+      };
+      const result = await fsdev("plugin:list --format=json");
+      assert.equal(result.stdout, "out");
+      assert.equal(result.exitCode, 0);
+      assert.equal(result.changed, false);
+      assert.equal(typeof result.durationMs, "number");
+      assert.match(scripts[0], /"plugin:list","--no-ansi"/);
+      assert.equal((await fsdev("cache:clear")).changed, true);
+    });
+
+    it("reports a failed command as a result, not as a crash", async () => {
+      const booted = runtimes.length;
+      // php.run() rejects when the exit code is not 0.
+      h.run = async () => {
+        throw Object.assign(new Error("PHP.run() failed: unreachable"), {
+          response: { text: "", errors: "no plugin", exitCode: 1 },
+        });
+      };
+      const result = await fsdev("plugin:enable X");
+      assert.equal(result.exitCode, 1);
+      assert.equal(result.stderr, "no plugin");
+      assert.equal(result.changed, false);
+      assert.equal(runtimes.length, booted);
+    });
+
+    it("finishes a change of plugins in a second run", async () => {
+      const scripts = [];
+      h.run = async (script) => {
+        scripts.push(script);
+        return succeed();
+      };
+      assert.equal((await fsdev("plugins:disable")).changed, true);
+      assert.equal(scripts.length, 2);
+      assert.match(scripts[1], /deploy/);
+
+      h.run = async (script) => {
+        if (script.includes("ApplicationFactory")) return succeed();
+        throw Object.assign(new Error("PHP.run() failed: unreachable"), {
+          response: { text: "", errors: "no cache", exitCode: 255 },
+        });
+      };
+      const failed = await fsdev("plugin:enable A");
+      assert.equal(failed.exitCode, 255);
+      assert.match(failed.stderr, /no cache/);
+      assert.equal(failed.changed, false);
+    });
+
+    it("lists the commands of fsdev", async () => {
+      h.run = async () => ({
+        text: '{"commands":[{"name":"about","description":"Info"}]}',
+      });
+      dispatchSelf({ kind: "list-fsdev" });
+      const list = await until(
+        () => shell.find((m) => m.kind === "fsdev-commands"),
+        "command list",
+      );
+      assert.deepEqual(list.commands, [
+        { name: "about", description: "Info", access: "read" },
+      ]);
+    });
+
+    it("runs one command at a time, in the request queue", async () => {
+      let release;
+      h.run = () =>
+        new Promise((resolve) => {
+          release = () => resolve({ text: "slow", exitCode: 0 });
+        });
+      const first = start("about");
+      await until(() => release, "command start");
+      assert.match((await fsdev("plugin:list")).stderr, /still running/);
+      h.handle = async () => new Response("ok");
+      const id = post({ url: "https://example.test/waits" });
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.equal(responses.has(id), false);
+      release();
+      assert.equal((await resultOf(first)).stdout, "slow");
+      await until(() => responses.get(id), "page");
+    });
+
+    it("does not start a command that was cancelled while it waited", async () => {
+      let release;
+      h.handle = () =>
+        new Promise((resolve) => {
+          release = () => resolve(new Response("ok"));
+        });
+      h.run = () => assert.fail("must not run PHP");
+      const waiting = page();
+      await until(() => release, "page request");
+      const id = start("cache:clear");
+      dispatchSelf({ kind: "cancel-fsdev", id: "another" });
+      dispatchSelf({ kind: "cancel-fsdev", id });
+      assert.equal((await resultOf(id)).stderr, "Cancelled.");
+      // The next command does not have to wait for its turn in the queue.
+      h.run = succeed;
+      const next = start("about");
+      release();
+      await waiting;
+      assert.equal((await resultOf(next)).stdout, "out");
+      h.handle = async () => new Response("ok");
+    });
+
+    it("starts a new runtime when a command crashes PHP", async () => {
+      // Soon after the start too: at most one command since the last crash.
+      h.run = succeed;
+      await fsdev("about");
+      h.run = crash;
+      await fsdev("about");
+      h.run = succeed;
+      await fsdev("about");
+      const booted = runtimes.length;
+      h.run = crash;
+      const crashed = await fsdev("plugin:enable private-9");
+      assert.equal(crashed.exitCode, null);
+      assert.match(crashed.stderr, /could not run: memory access/);
+      h.run = succeed;
+      assert.equal((await fsdev("about")).exitCode, 0);
+      assert.equal(runtimes.length, booted + 1);
+      assert.equal((await page()).status, 200);
+    });
+
+    it("keeps the queue usable when the new runtime does not start", async () => {
+      await pump();
+      h.run = crash;
+      h.refreshError = new Error("no memory");
+      await fsdev("about");
+      await until(
+        () =>
+          shell.find((m) =>
+            m.detail?.startsWith("Runtime recovery failed: Error: no memory"),
+          ),
+        "recovery failure",
+      );
+      // The progress of the boot locks the toolbar until "ready" or "error".
+      const mark = shell.length;
+      assert.match((await fsdev("about")).stderr, /no memory/);
+      const last = shellSince(mark).findLast((m) =>
+        ["progress", "error"].includes(m.kind),
+      );
+      assert.equal(last.kind, "error");
+      h.refreshError = null;
+      h.run = succeed;
+      assert.equal((await fsdev("about")).exitCode, 0);
+    });
+
+    it("never puts a command in the log or in an error report", () => {
+      const others = shell.filter((m) => m.kind !== "fsdev-result");
+      assert.doesNotMatch(JSON.stringify(others), /private-9/);
+    });
+  });
+
   // The minimum is inclusive: a crash on the tenth request may rotate.
   it("restarts a runtime that crashes at exactly the minimum request count", async () => {
     // Force one rotation first so the request counter starts at zero again.

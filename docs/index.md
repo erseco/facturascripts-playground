@@ -25,6 +25,7 @@ Usa esta documentacion para:
 - [Modelo inspirado en WordPress Playground](wordpress-playground.md)
 - [Referencia de blueprint.json](blueprint-json.md)
 - [GitHub Action PR Preview](github-action-pr-preview.md)
+- [Consola fsdev](console.md)
 - [Development](development.md)
 
 ## Que hace este proyecto
