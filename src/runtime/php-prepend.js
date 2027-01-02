@@ -14,6 +14,7 @@ export function buildPhpPrepend() {
   const dbPath = PLAYGROUND_DB_PATH;
   return `<?php
 require_once '${MYSQLI_SHIM_PATH}';
+mysqli::$options['mysql_collations'] = true;
 if (!file_exists('${dbPath}')) {
     $dir = dirname('${dbPath}');
     if (!is_dir($dir)) { mkdir($dir, 0777, true); }

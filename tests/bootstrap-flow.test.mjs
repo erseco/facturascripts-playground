@@ -196,6 +196,23 @@ describe("bootstrapFacturaScripts", () => {
     );
   });
 
+  it("keeps a saved site usable when two keys would become equal", async () => {
+    const php = createFakePhp({
+      "/_playground_install.php": () =>
+        new Response("COLLATIONS_1062 INSTALL_OK"),
+    });
+    const data = new Uint8Array([42]);
+    php.files.set(PLAYGROUND_DB_PATH, data);
+    const { messages } = await run(php);
+    assert.equal(php.files.get(PLAYGROUND_DB_PATH), data);
+    assert.ok(
+      messages.some(
+        (m) => m.startsWith("[warning]") && m.includes("duplicate"),
+      ),
+    );
+    assert.equal(messages.at(-1), "FacturaScripts is ready.");
+  });
+
   it("wipes the database and state on a clean boot", async () => {
     const php = createFakePhp();
     await run(php);
